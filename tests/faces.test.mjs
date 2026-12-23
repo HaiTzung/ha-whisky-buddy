@@ -23,7 +23,7 @@ test("Tageswitz ist stabil und verwendet die Buddy-Witze", () => {
 });
 
 test("Gesichtsoptionen sind validiert", () => {
-  for (const config of [{ face_style: "bad" }, { face_mood: "bad" }, { show_joke: "yes" }, { show_face: 1 }, { joke: {} }, { joke_index: -1 }, { joke_index: 1.5 }]) {
+  for (const config of [{ face_style: "bad" }, { face_mood: "bad" }, { show_joke: "yes" }, { show_face: 1 }, { joke: {} }, { joke_index: -1 }, { joke_index: 1.5 }, { animate_face: "yes" }, { rotate_expressions: 0 }, { rotate_jokes: "yes" }, { rotation_interval: 2 }, { rotation_interval: 301 }, { rotation_interval: Infinity }]) {
     assert.throws(() => validateFaceConfig(config));
   }
   assert.doesNotThrow(() => validateFaceConfig({ face_style: "robot", face_mood: "happy", show_joke: false, joke: "ÄÖÜß", joke_index: 2 }));

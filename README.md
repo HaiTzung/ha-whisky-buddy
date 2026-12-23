@@ -1,7 +1,7 @@
 # Whisky-Buddy für Home Assistant
 
 Eigenständige Custom Integration für **Home Assistant 2026.12.1**, Version
-**0.2.0**. Sie sichert gespeicherte Proben über `/json`, zeigt sie in mehreren
+**0.3.0**. Sie sichert gespeicherte Proben über `/json`, zeigt sie in mehreren
 Lovelace-Karte an und liefert Verkostungsmetriken.
 
 **Kein HA-Core-Checkout, kein Devcontainer und kein lokal gestarteter HA-Server
@@ -75,7 +75,7 @@ entry_id: DEINE_CONFIG_ENTRY_ID
 Die ID steht im Attribut `entry_id` der Sensoren. Bei Updates alle Dateien erneut
 kopieren, HA neu starten und die Browserseite neu laden.
 
-**Datenkarten und Download sind in Version 0.2.0 nur für HA-Administratoren
+**Datenkarten und Download sind in Version 0.3.0 nur für HA-Administratoren
 zugänglich.** Sensoren folgen normalen HA-Berechtigungen. Statische Frontend-
 Dateien enthalten nur Code, keine Proben. Kein öffentlicher Archiv-Endpunkt,
 keine Router-Portfreigabe und keine zusätzlichen Zugangsdaten erforderlich.
@@ -134,24 +134,54 @@ joke: "Whisky reift im Fass. Ich reife auf dem Sofa."
 
 - `face_style`: `classic`, `cat`, `robot` oder `minimal`.
 - `face_mood`: `normal`, `happy`, `sleepy`, `surprised`, `suspicious` oder `love`.
+  Bei aktivierter Rotation ist dies der Startausdruck.
 - `show_face` / `show_joke`: unabhängig mit `false` ausblenden. Im Archiv sind
   beide standardmäßig aus, in den neuen Karten an.
-- `joke`: optional eigener Text. Ohne eigenen Text wird einer der zwölf
-  vorhandenen Buddy-Witze pro lokalem Tag gewählt, stabil bis zum nächsten Tag.
-  Tageswechsel erscheint bei der nächsten Kartenaktualisierung.
+- `joke`: optional eigener, fester Text. Ohne eigenen Text startet die Karte mit
+  einem tagesabhängigen Buddy-Witz und rotiert durch die zwölf vorhandenen Witze.
 - `joke_index`: optional feste Nummer ab `0`; größere Nummern werden zyklisch
   auf die zwölf Witze abgebildet.
 - `entry_id`: optional bei Datenkarten zur Auswahl eines bestimmten Buddys.
 
-**Die Gesichter sind statische Illustrationen, keine Live-Spiegelung des Geräts.**
-Keine Klicks, Animationen, Schreibbefehle oder Geräteanfragen durch das Gesicht.
+### Animation und Rotation
+
+Standardmäßig blinzeln die Augen, das Gesicht atmet sanft, und Ausdruck sowie
+Witz wechseln **alle acht Sekunden**. Die Animationen sind dekorativ und benötigen
+keine Interaktion. Alle Optionen lassen sich unabhängig konfigurieren:
+
+```yaml
+type: custom:whisky-buddy-face-card
+face_style: classic
+face_mood: happy
+animate_face: true
+rotate_expressions: true
+rotate_jokes: true
+rotation_interval: 8
+```
+
+- `animate_face`: Blinzeln und Atmen; Standard `true`.
+- `rotate_expressions`: Ausdruck wechseln; Standard `true`.
+- `rotate_jokes`: Witze wechseln; Standard `true`. Eigener `joke`-Text oder eine
+  feste `joke_index` bleiben unabhängig davon unverändert.
+- `rotation_interval`: Sekunden zwischen Wechseln, `3` bis `300`; Standard `8`.
+- Für ein ganz statisches Gesicht alle drei Schalter auf `false` setzen.
+
+Unsichtbare Karten und versteckte Browser-Tabs pausieren Bewegung und Rotation.
+Beim Wiederanzeigen wird ohne Nachhol-Burst fortgesetzt. Die Systemeinstellung
+**reduzierte Bewegung** schaltet automatisch alle Bewegungen und Rotationen aus.
+Archiv-Polling setzt die Rotation nicht zurück; ein Wechsel des Buddys oder der
+Kartenkonfiguration startet dagegen neu. Suchfelder und offene Proben bleiben
+von den Ausdruckswechseln unberührt.
+
+**Die Gesichter sind lokale Illustrationen, keine Live-Spiegelung des Geräts.**
+Keine Klicks, Schreibbefehle oder Geräteanfragen durch das Gesicht.
 Die reine Gesichtskarte benötigt kein Administratorkonto. Sie enthält nur lokale
 Illustrationen und Witze. Probeninhalte bleiben über HA authentifiziert geschützt.
 
-### Aktualisierung von 0.1.0
+### Aktualisierung von 0.1.0 / 0.2.0
 
 Den vollständigen Ordner `custom_components/whisky_buddy/` erneut nach HA kopieren,
-auch die neuen Frontend-Dateien `faces.js` und `presentation.js`. HA neu starten
+auch die Frontend-Dateien `faces.js`, `presentation.js` und `animation.js`. HA neu starten
 und Browser hart neu laden. **Die vorhandene Integration nicht entfernen oder
 neu anlegen:** Eintrags-ID, Sensoren und Archiv bleiben unverändert. Das neue
 Frontend-Modul erhält einen neuen Versionsparameter, um alten Cache zu vermeiden.
@@ -206,7 +236,7 @@ Archiv nicht; beschädigtes JSON wird vor dem HA-Ladevorgang erkannt.
   trotzdem herunterladen:** ein neuer Eintrag bekommt eine neue ID und verbindet
   sich nicht automatisch mit dem alten Archiv.
 - Eine vollständige HA-Backup-Wiederherstellung erhält Eintrags-ID und Speicher.
-  Version 0.2.0 bietet noch keinen Archivimport oder Wiederverknüpfungsdialog.
+  Version 0.3.0 bietet noch keinen Archivimport oder Wiederverknüpfungsdialog.
 - Auch der Buddy hat keinen Import-Endpunkt. JSON-Download ist noch keine
   Wiederherstellung auf dem Gerät. Keine Bearbeitung oder Löschung aus HA.
 

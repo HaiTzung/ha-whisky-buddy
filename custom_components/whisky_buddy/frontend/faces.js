@@ -1,5 +1,5 @@
 // Passive illustrations inspired by the firmware/web face geometry.
-// No device requests, animation, click handlers or user-provided SVG markup.
+// No device requests, click handlers or user-provided SVG markup.
 export const FACE_STYLES = ["classic", "cat", "robot", "minimal"];
 export const FACE_MOODS = ["normal", "happy", "sleepy", "surprised", "suspicious", "love"];
 export const JOKES = [
@@ -27,11 +27,21 @@ export function jokeForDay(seed, day, index) {
 export function validateFaceConfig(config) {
   if (config.face_style !== undefined && !FACE_STYLES.includes(config.face_style)) throw new Error("face_style: classic, cat, robot oder minimal.");
   if (config.face_mood !== undefined && !FACE_MOODS.includes(config.face_mood)) throw new Error(`face_mood: ${FACE_MOODS.join(", ")}.`);
-  for (const key of ["show_face", "show_joke"]) {
+  for (const key of ["show_face", "show_joke", "animate_face", "rotate_expressions", "rotate_jokes"]) {
     if (config[key] !== undefined && typeof config[key] !== "boolean") throw new Error(`${key} muss true oder false sein.`);
   }
   if (config.joke !== undefined && typeof config.joke !== "string") throw new Error("joke muss Text sein.");
   if (config.joke_index !== undefined && (!Number.isInteger(config.joke_index) || config.joke_index < 0)) throw new Error("joke_index muss eine nichtnegative ganze Zahl sein.");
+  if (config.rotation_interval !== undefined && (!Number.isFinite(config.rotation_interval) || config.rotation_interval < 3 || config.rotation_interval > 300)) throw new Error("rotation_interval muss zwischen 3 und 300 Sekunden liegen.");
+}
+
+export function decorationFrame(config, seed, day, step) {
+  const initialMood = config.face_mood || "happy";
+  const mood = config.rotate_expressions === false ? initialMood : FACE_MOODS[(FACE_MOODS.indexOf(initialMood) + step) % FACE_MOODS.length];
+  const initialJoke = jokeForDay(seed, day, config.joke_index);
+  const joke = config.joke ?? (config.rotate_jokes === false || config.joke_index !== undefined
+    ? initialJoke : JOKES[(JOKES.indexOf(initialJoke) + step) % JOKES.length]);
+  return { ...config, face_mood: mood, joke };
 }
 
 export function faceShapes(style = "classic", mood = "happy") {
@@ -46,6 +56,7 @@ export function faceShapes(style = "classic", mood = "happy") {
     for (const side of [-1, 1]) for (const y of [108, 118]) add("path", { d: `M ${160 + side * 110} ${y} L ${160 + side * 143} ${y - 6}`, stroke: "#a2aab6", "stroke-width": 2 });
   }
   for (const [index, x] of [105, 215].entries()) {
+    const eyeStart = shapes.length;
     const w = style === "minimal" ? 48 : mood === "surprised" ? 74 : 90;
     const h = mood === "sleepy" ? 24 : mood === "suspicious" && index === 0 ? 45 : mood === "surprised" ? 104 : 86;
     const y = 80 - h / 2;
@@ -56,6 +67,7 @@ export function faceShapes(style = "classic", mood = "happy") {
       add("circle", { cx: x - 6, cy: 74, r: 4, fill: "#fff" });
     }
     if (style === "robot") for (let sy = y + 5; sy < y + h; sy += 6) add("path", { d: `M ${x - w / 2} ${sy} h ${w}`, stroke: "#080b10", "stroke-width": 1 });
+    for (let i = eyeStart; i < shapes.length; i++) shapes[i][1]["data-eye"] = index;
   }
   if (["happy", "love"].includes(mood)) {
     for (const x of [70, 250]) add("ellipse", { cx: x, cy: 128, rx: 13, ry: 8, fill: "#ff7896", opacity: .85 });
@@ -73,10 +85,27 @@ export function createFace(config = {}) {
   svg.setAttribute("role", "img");
   svg.setAttribute("aria-label", "Whisky-Buddy-Gesicht — dekorative Illustration");
   svg.setAttribute("class", "buddy-face");
-  for (const [tag, attrs] of faceShapes(style, mood)) {
+  svg.setAttribute("data-animate", String(config.animate_face !== false));
+  svg.setAttribute("data-mood", mood);
+  const features = document.createElementNS("http://www.w3.org/2000/svg", "g");
+  features.setAttribute("class", "buddy-features");
+  const eyes = new Map();
+  for (const [index, [tag, attrs]] of faceShapes(style, mood).entries()) {
     const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
     for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
-    svg.append(node);
+    if (index === 0) svg.append(node);
+    else if (attrs["data-eye"] !== undefined) {
+      const eyeIndex = attrs["data-eye"];
+      if (!eyes.has(eyeIndex)) {
+        const group = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        group.setAttribute("class", "buddy-eye");
+        group.setAttribute("style", `transform-origin:${eyeIndex === 0 ? 105 : 215}px 80px`);
+        features.append(group);
+        eyes.set(eyeIndex, group);
+      }
+      eyes.get(eyeIndex).append(node);
+    } else features.append(node);
   }
+  svg.append(features);
   return svg;
 }

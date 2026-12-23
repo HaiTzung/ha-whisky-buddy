@@ -1,6 +1,7 @@
 import { CATEGORIES, dayLabel, groups, rating, timestamp, title } from "./helpers.js";
 import { validateFaceConfig } from "./faces.js";
 import { CARD_STYLES, element, hero, metricTile } from "./presentation.js";
+import { DecorationController } from "./animation.js";
 
 const TITLES = { archive: "Probenarchiv", overview: "Meine Whisky-Runden", tasting: "Letzte Verkostung", water: "Pur & mit Wasser" };
 const dailyKey = timeZone => new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
@@ -14,6 +15,11 @@ export class WhiskyBuddyCard extends HTMLElement {
     this._offset = 0;
     this._request = 0;
     this._expanded = new Set();
+    this._decoration = new DecorationController(this, config => {
+      const container = hero(config, this._decoration.seed, this._decoration.day);
+      this._hero.replaceChildren(container);
+      return container;
+    });
   }
 
   setConfig(config) {
@@ -35,6 +41,7 @@ export class WhiskyBuddyCard extends HTMLElement {
   }
 
   connectedCallback() {
+    this._decoration.connect();
     clearInterval(this._timer);
     this._timer = setInterval(() => {
       if (this._hass && this._entry) void this._load();
@@ -43,6 +50,7 @@ export class WhiskyBuddyCard extends HTMLElement {
   }
 
   disconnectedCallback() {
+    this._decoration.disconnect();
     clearInterval(this._timer);
     clearTimeout(this._searchTimer);
     this._request++;
@@ -52,6 +60,7 @@ export class WhiskyBuddyCard extends HTMLElement {
   static getStubConfig() { return { type: "custom:whisky-buddy-card" }; }
 
   _build() {
+    this._decoration.invalidate();
     this.shadowRoot.replaceChildren();
     const style = element("style", CARD_STYLES);
     const card = element("ha-card");
@@ -168,11 +177,11 @@ export class WhiskyBuddyCard extends HTMLElement {
     const m = result.metrics;
     this._badge.textContent = result.online ? "● Gesichert" : "● Offline-Archiv";
     this._badge.className = `badge ${result.online ? "online" : "offline"}`;
-    this._hero.replaceChildren(hero({
+    this._decoration.update({
       ...this._config,
       show_face: this._config.show_face ?? this.mode !== "archive",
       show_joke: this._config.show_joke ?? this.mode !== "archive",
-    }, `${this._entry}|${this.mode}`, dailyKey(result.time_zone)));
+    }, `${this._entry}|${this.mode}`, dailyKey(result.time_zone));
     this._summary.textContent = this.mode === "tasting"
       ? result.tasting_day ? `${dayLabel(result.tasting_day)} · ${result.total} passende Proben dieser Runde` : "Noch keine datierte Verkostung im Archiv."
       : this.mode === "water" ? `${result.total} passende Wasserexperimente · Originalbewertungen bleiben erhalten.` : "";
@@ -282,7 +291,15 @@ export class WhiskyWaterCard extends WhiskyBuddyCard {
 }
 
 export class WhiskyFaceCard extends HTMLElement {
-  constructor() { super(); this.attachShadow({ mode: "open" }); }
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._decoration = new DecorationController(this, config => {
+      const container = hero(config, this._decoration.seed, this._decoration.day);
+      this._hero.replaceChildren(container);
+      return container;
+    });
+  }
   setConfig(config) {
     validateFaceConfig(config);
     this._config = config;
@@ -290,6 +307,8 @@ export class WhiskyFaceCard extends HTMLElement {
     this._paint();
   }
   set hass(hass) { this._hass = hass; this._paint(); }
+  connectedCallback() { this._decoration.connect(); }
+  disconnectedCallback() { this._decoration.disconnect(); }
   getCardSize() { return 4; }
   static getStubConfig() { return { type: "custom:whisky-buddy-face-card" }; }
   _paint() {
@@ -297,11 +316,14 @@ export class WhiskyFaceCard extends HTMLElement {
     const day = dailyKey(this._hass?.config?.time_zone);
     if (day === this._signature) return;
     this._signature = day;
+    this._decoration.invalidate();
     const card = element("ha-card", undefined, "face-only");
     card.append(element("p", "WHISKY-BUDDY · EIN GUTER TROPFEN HUMOR", "eyebrow"));
     if (this._config.title !== false) card.append(element("h2", this._config.title || "Dein Whisky-Buddy"));
-    card.append(hero(this._config, this._config.joke_seed || "whisky-buddy", day));
+    this._hero = element("div");
+    card.append(this._hero);
     this.shadowRoot.replaceChildren(element("style", CARD_STYLES), card);
+    this._decoration.update(this._config, this._config.joke_seed || "whisky-buddy", day);
   }
 }
 

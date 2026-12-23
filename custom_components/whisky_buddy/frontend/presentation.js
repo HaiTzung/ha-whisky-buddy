@@ -32,6 +32,12 @@ export const CARD_STYLES = `
   .metric-label { display:block; margin-top:7px; font-size:11px; color:var(--secondary-text-color); }
   .hero { display:flex; gap:18px; align-items:center; margin:14px 0 20px; }
   .portrait { width:132px; flex:0 0 132px; } .buddy-face { width:100%; display:block; height:auto; filter:drop-shadow(0 6px 12px #0002); }
+  [data-animate="true"] .buddy-features { animation:buddy-breathe 4.8s ease-in-out infinite; animation-play-state:paused; }
+  [data-animate="true"] .buddy-eye { transform-box:view-box; animation:buddy-blink 4.2s linear infinite; animation-play-state:paused; }
+  [data-motion="running"] [data-animate="true"] .buddy-features,[data-motion="running"] [data-animate="true"] .buddy-eye { animation-play-state:running; }
+  @keyframes buddy-breathe { 0%,100% { transform:translateY(0); } 50% { transform:translateY(2px); } }
+  @keyframes buddy-blink { 0%,93%,100% { transform:scaleY(1); } 95%,97% { transform:scaleY(.08); } }
+  @media(prefers-reduced-motion:reduce) { .buddy-features,.buddy-eye { animation:none !important; } }
   .speech { position:relative; flex:1; margin:0; padding:15px 17px; background:var(--card-background-color); border:1px solid var(--divider-color); border-radius:16px 16px 16px 4px; font-size:13px; line-height:1.65; color:var(--primary-text-color); white-space:pre-wrap; overflow-wrap:anywhere; }
   .face-only .hero { flex-direction:column; } .face-only .portrait { width:240px; max-width:100%; flex-basis:auto; } .face-only .speech { text-align:center; border-radius:18px; }
   .sample { background:var(--card-background-color); border:1px solid var(--divider-color); border-radius:14px; padding:14px; margin:9px 0; }

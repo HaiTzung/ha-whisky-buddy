@@ -176,9 +176,42 @@ test("Gesichtskarte ist vollständig passiv, ohne API und ohne Click-Handler", (
 test("Gesicht und Witz lassen sich unabhängig ausblenden", () => {
   const value = new WhiskyFaceCard();
   value.setConfig({ show_face: false, joke: "Nur Text" });
-  const container = value.shadowRoot.children[1].children.at(-1);
+  const container = value._hero.children[0];
   assert.equal(container.children.length, 1);
   assert.equal(container.children[0].className, "speech");
   value.setConfig({ show_joke: false });
-  assert.equal(value.shadowRoot.children[1].children.at(-1).children.length, 1);
+  assert.equal(value._hero.children[0].children.length, 1);
+});
+
+test("Rekonfiguration mit gleichen Optionen erzeugt erneut das Gesicht", () => {
+  const value = new WhiskyFaceCard();
+  value.setConfig({ face_style: "cat" });
+  value.setConfig({ face_style: "cat" });
+  assert.equal(value._hero.children.length, 1);
+  const overview = new WhiskyOverviewCard();
+  overview.setConfig({ entry_id: "entry-1" });
+  overview._render(result);
+  overview.setConfig({ entry_id: "entry-1" });
+  overview._render(result);
+  assert.equal(overview._hero.children.length, 1);
+});
+
+test("Polling ersetzt weder Gesicht noch Witz und setzt Rotation nicht zurück", () => {
+  const value = new WhiskyOverviewCard();
+  value.setConfig({ entry_id: "entry-1" });
+  value._render(result);
+  const original = value._hero.children[0];
+  value._decoration.step = 3;
+  value._render(result);
+  assert.equal(value._hero.children[0], original);
+  assert.equal(value._decoration.step, 3);
+});
+
+test("Bewegung lässt sich deaktivieren, ohne das Gesicht zu entfernen", () => {
+  const value = new WhiskyFaceCard();
+  value.setConfig({ animate_face: false, rotate_expressions: false, rotate_jokes: false });
+  const nodes = node => [node, ...node.children.flatMap(nodes)];
+  const svg = nodes(value.shadowRoot).find(node => node.tag === "svg");
+  assert.equal(svg.attributes["data-animate"], "false");
+  assert.equal(value._decoration.timer, null);
 });

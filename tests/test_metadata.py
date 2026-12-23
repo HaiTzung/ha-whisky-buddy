@@ -23,5 +23,5 @@ def test_marketplace_metadata_and_layout():
     assert manifest["codeowners"] == ["@HaiTzung"]
     assert manifest["version"]
     assert (integration / "__init__.py").is_file()
-    for filename in ("whisky-buddy-card.js", "helpers.js", "faces.js", "presentation.js"):
+    for filename in ("whisky-buddy-card.js", "helpers.js", "faces.js", "presentation.js", "animation.js"):
         assert (integration / "frontend" / filename).is_file()
