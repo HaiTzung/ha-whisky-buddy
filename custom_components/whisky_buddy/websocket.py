@@ -5,6 +5,7 @@ from copy import deepcopy
 import probatio as vol
 from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import CONF_HOST
 from homeassistant.core import callback
 
 from .const import DOMAIN
@@ -24,7 +25,7 @@ def _coordinator(hass, connection, msg):
 @callback
 def entries(hass, connection, msg):
     connection.send_result(msg["id"], [
-        {"entry_id": entry.entry_id, "title": entry.title}
+        {"entry_id": entry.entry_id, "title": entry.title, "website_url": f"http://{entry.data[CONF_HOST]}/"}
         for entry in hass.config_entries.async_entries(DOMAIN)
         if entry.state is ConfigEntryState.LOADED
     ])

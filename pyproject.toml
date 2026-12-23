@@ -1,6 +1,6 @@
 [project]
 name = "whisky-buddy-ha-tests"
-version = "0.4.0"
+version = "0.4.1"
 description = "Standalone tests for the Whisky-Buddy Home Assistant integration"
 requires-python = ">=3.12"
 dependencies = []

@@ -297,6 +297,8 @@ export class WhiskyFaceCard extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
+    this._websiteRequest = 0;
+    this._websiteTimer = null;
     this._decoration = new DecorationController(this, config => {
       const container = hero(config, this._decoration.seed, this._decoration.day);
       this._hero.replaceChildren(container);
@@ -305,14 +307,19 @@ export class WhiskyFaceCard extends HTMLElement {
   }
   setConfig(config) {
     validateFaceConfig(config);
+    if (config.entry_id !== undefined && typeof config.entry_id !== "string") throw new Error("entry_id muss eine Zeichenkette sein.");
     if (config.website_url !== undefined && !websiteUrl(config.website_url)) throw new Error("website_url muss eine vollständige HTTP- oder HTTPS-Adresse ohne Zugangsdaten sein.");
+    this._stopWebsiteLookup();
+    this._resolvedWebsite = null;
+    this._websiteDenied = false;
     this._config = config;
     this._signature = null;
     this._paint();
+    this._startWebsiteLookup();
   }
-  set hass(hass) { this._hass = hass; this._paint(); }
-  connectedCallback() { this._decoration.connect(); }
-  disconnectedCallback() { this._decoration.disconnect(); }
+  set hass(hass) { this._hass = hass; this._paint(); this._startWebsiteLookup(); }
+  connectedCallback() { this._connected = true; this._decoration.connect(); this._startWebsiteLookup(); }
+  disconnectedCallback() { this._connected = false; this._decoration.disconnect(); this._stopWebsiteLookup(); }
   getCardSize() { return 4; }
   static getStubConfig() { return { type: "custom:whisky-buddy-face-card" }; }
   _paint() {
@@ -327,11 +334,53 @@ export class WhiskyFaceCard extends HTMLElement {
     this._hero = element("div");
     card.append(this._hero);
     const actions = element("div", undefined, "toolbar");
-    this._website = websiteLink(this._config.website_url);
+    this._website = websiteLink(this._config.website_url || this._resolvedWebsite);
     actions.append(this._website);
     card.append(actions);
     this.shadowRoot.replaceChildren(element("style", CARD_STYLES), card);
     this._decoration.update(this._config, this._config.joke_seed || "whisky-buddy", day);
+  }
+
+  _startWebsiteLookup() {
+    if (!this._config || !this._hass || this._config.website_url) return;
+    if (!this._websiteLookupStarted) {
+      this._websiteLookupStarted = true;
+      void this._resolveWebsite();
+    }
+    if (this._connected && this._websiteTimer === null) {
+      this._websiteTimer = setInterval(() => {
+        if (!document.hidden && this._decoration.visible !== false && !this._websiteDenied) void this._resolveWebsite();
+      }, 30000);
+    }
+  }
+
+  _stopWebsiteLookup() {
+    clearInterval(this._websiteTimer);
+    this._websiteTimer = null;
+    this._websiteRequest++;
+    this._websitePending = false;
+    this._websiteLookupStarted = false;
+  }
+
+  async _resolveWebsite() {
+    if (!this._hass || this._config.website_url || this._websitePending) return;
+    const request = ++this._websiteRequest;
+    this._websitePending = true;
+    try {
+      const entries = await this._hass.callWS({ type: "whisky_buddy/entries" });
+      if (request !== this._websiteRequest) return;
+      if (!Array.isArray(entries)) return;
+      this._websiteDenied = false;
+      const entry = this._config.entry_id ? entries.find(item => item.entry_id === this._config.entry_id) : entries[0];
+      this._resolvedWebsite = websiteUrl(entry?.website_url);
+      updateWebsiteLink(this._website, this._resolvedWebsite);
+    } catch (error) {
+      if (request !== this._websiteRequest) return;
+      this._websiteDenied = error?.code === "unauthorized";
+      if (!this._resolvedWebsite) this._website.setAttribute("title", "Automatische Website-Adresse nicht verfügbar. Als HA-Administrator öffnen oder website_url konfigurieren.");
+    } finally {
+      if (request === this._websiteRequest) this._websitePending = false;
+    }
   }
 }
 

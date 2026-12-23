@@ -28,7 +28,7 @@
   const rows = samples.map(s => ({ sample:s, creation_day:s.sample===6?"2026-12-15":"2026-12-22", present_in_last_export:s.sample!==6, changed_seen:s.revision>1?1798020000:null, history_count:s.revision-1, conflict_count:0 }));
   const metrics = { samples_total:12, samples_device:9, tastings_total:3, tastings_month:2, tastings_year:3, tastings_today:0, samples_water:2, samples_undated:1, last_tasting:1797971400, last_backup:1798020000, conflicts:0 };
   const hass = { config:{time_zone:"Europe/Berlin"}, async callWS(message) {
-    if (message.type === "whisky_buddy/entries") return [{entry_id:"demo", title:"Papas Whisky-Buddy"}];
+    if (message.type === "whisky_buddy/entries") return [{entry_id:"demo", title:"Papas Whisky-Buddy", website_url:"http://192.168.178.187/"}];
     if (message.type === "whisky_buddy/sync") return {};
     if (message.type === "whisky_buddy/export") return { format:"whisky-buddy-ha", samples, demo:true };
     let items = rows.filter(row => (!message.water_only || row.sample.water) && (!message.latest_tasting || row.creation_day==="2026-12-22") && JSON.stringify(row.sample).toLocaleLowerCase().includes((message.search||"").toLocaleLowerCase()));
@@ -44,7 +44,7 @@
     document.getElementById(column).append(card);
   }
   add("one","whisky-buddy-overview-card",{joke_index:8});
-  add("one","whisky-buddy-face-card",{face_style:"cat",face_mood:"sleepy",joke_index:0,website_url:"http://192.168.178.187/"});
+  add("one","whisky-buddy-face-card",{face_style:"cat",face_mood:"sleepy",joke_index:0});
   add("two","whisky-buddy-tasting-card",{show_joke:false});
   add("three","whisky-buddy-water-card",{face_style:"robot",show_joke:false});
   add("three","whisky-buddy-card",{title:"Alle Proben"});

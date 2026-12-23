@@ -162,9 +162,9 @@ test("Wasserkarte erzwingt Wasserfilter", async () => {
   assert.match(value._list.textContent, /Mit Wasser/);
 });
 
-test("Gesichtskarte ist vollständig passiv, ohne API und ohne Click-Handler", () => {
+test("Gesicht bleibt passiv, bei manueller Website ohne API-Zugriff", () => {
   const value = new WhiskyFaceCard();
-  value.setConfig({ face_style: "cat", face_mood: "sleepy", joke: "<img onerror=alert(1)> Süße Grüße!" });
+  value.setConfig({ face_style: "cat", face_mood: "sleepy", joke: "<img onerror=alert(1)> Süße Grüße!", website_url: "http://192.168.1.10/" });
   value.hass = { config: { time_zone: "Europe/Berlin" }, callWS: () => { throw new Error("Kein API-Zugriff erlaubt"); } };
   assert.match(value.shadowRoot.textContent, /Süße Grüße/);
   const nodes = node => [node, ...node.children.flatMap(nodes)];
@@ -252,5 +252,91 @@ test("Gesichtskarte öffnet die konfigurierte Website ohne API-Zugriff", () => {
   assert.equal(value._website.attributes["aria-disabled"], "true");
   for (const website_url of ["javascript:alert(1)", "data:text/html,bad", "http://user:password@192.168.1.10/", "/local/path", 123]) {
     assert.throws(() => value.setConfig({ website_url }));
+  }
+});
+
+test("Gesichtskarte entdeckt die Website automatisch aus HA, ohne Archivabruf", async () => {
+  const value = new WhiskyFaceCard();
+  value.setConfig({});
+  const calls = [];
+  value.hass = { callWS: async msg => { calls.push(msg); return [{ entry_id: "one", website_url: "http://192.168.1.10/" }]; } };
+  await Promise.resolve();
+  assert.equal(value._website.attributes.href, "http://192.168.1.10/");
+  assert.deepEqual(calls, [{ type: "whisky_buddy/entries" }]);
+  value.hass = value._hass;
+  assert.equal(calls.length, 1); // Ordinary HA state updates do not trigger new requests.
+  value._hass.callWS = async () => [{ entry_id: "one", website_url: "http://192.168.1.11/" }];
+  await value._resolveWebsite();
+  assert.equal(value._website.attributes.href, "http://192.168.1.11/");
+});
+
+test("Gesichtskarte berücksichtigt entry_id und die manuelle URL hat Vorrang", async () => {
+  const value = new WhiskyFaceCard();
+  value.setConfig({ entry_id: "two" });
+  let calls = 0;
+  value.hass = { callWS: async () => { calls++; return [{ entry_id: "one", website_url: "http://192.168.1.10/" }, { entry_id: "two", website_url: "http://192.168.1.11/" }]; } };
+  await Promise.resolve();
+  assert.equal(value._website.attributes.href, "http://192.168.1.11/");
+  value.setConfig({ entry_id: "two", website_url: "http://192.168.1.12/" });
+  value.hass = value._hass;
+  assert.equal(value._website.attributes.href, "http://192.168.1.12/");
+  assert.equal(calls, 1);
+});
+
+test("Fehlende Berechtigung oder unbekannter Buddy lassen das Gesicht sichtbar", async () => {
+  const value = new WhiskyFaceCard();
+  value.setConfig({});
+  value.hass = { callWS: async () => { throw { code: "unauthorized" }; } };
+  await Promise.resolve();
+  assert.equal(value._websiteDenied, true);
+  assert.equal(value._website.attributes["aria-disabled"], "true");
+  assert.match(value._website.attributes.title, /Administrator/);
+  assert.equal(value._hero.children.length, 1);
+  value.setConfig({ entry_id: "missing" });
+  value._hass = { callWS: async () => [{ entry_id: "one", website_url: "http://192.168.1.10/" }] };
+  await Promise.resolve();
+  await value._resolveWebsite();
+  assert.equal(value._website.attributes.href, undefined);
+});
+
+test("Verspätete automatische Antwort überschreibt keine neue manuelle Adresse", async () => {
+  const value = new WhiskyFaceCard();
+  value.setConfig({});
+  let resolve;
+  value.hass = { callWS: () => new Promise(done => { resolve = done; }) };
+  value.setConfig({ website_url: "http://192.168.1.12/" });
+  resolve([{ entry_id: "one", website_url: "http://192.168.1.10/" }]);
+  await Promise.resolve();
+  assert.equal(value._website.attributes.href, "http://192.168.1.12/");
+});
+
+test("Metadaten aktualisieren sich sichtbar alle 30 Sekunden und werden sauber beendet", async () => {
+  const originalSet = globalThis.setInterval, originalClear = globalThis.clearInterval;
+  const timers = new Map();
+  let nextId = 0;
+  try {
+    globalThis.setInterval = (callback, interval) => { const id = ++nextId; timers.set(id, { callback, interval }); return id; };
+    globalThis.clearInterval = id => timers.delete(id);
+    const value = new WhiskyFaceCard();
+    value.setConfig({});
+    let calls = 0;
+    value.hass = { callWS: async () => { calls++; return [{ entry_id: "one", website_url: "http://192.168.1.10/" }]; } };
+    await Promise.resolve();
+    value.connectedCallback();
+    value.connectedCallback();
+    assert.equal([...timers.values()].filter(timer => timer.interval === 30000).length, 1);
+    const refresh = [...timers.values()].find(timer => timer.interval === 30000);
+    value._decoration.visible = false;
+    refresh.callback();
+    assert.equal(calls, 1);
+    value._decoration.visible = true;
+    refresh.callback();
+    await Promise.resolve();
+    assert.equal(calls, 2);
+    value.disconnectedCallback();
+    assert.equal(timers.size, 0);
+  } finally {
+    globalThis.setInterval = originalSet;
+    globalThis.clearInterval = originalClear;
   }
 });

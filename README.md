@@ -1,7 +1,7 @@
 # Whisky-Buddy für Home Assistant
 
 Eigenständige Custom Integration für **Home Assistant 2026.12.1**, Version
-**0.4.0**. Sie sichert gespeicherte Proben über `/json`, zeigt sie in mehreren
+**0.4.1**. Sie sichert gespeicherte Proben über `/json`, zeigt sie in mehreren
 Lovelace-Karte an und liefert Verkostungsmetriken.
 
 **Kein HA-Core-Checkout, kein Devcontainer und kein lokal gestarteter HA-Server
@@ -75,7 +75,7 @@ entry_id: DEINE_CONFIG_ENTRY_ID
 Die ID steht im Attribut `entry_id` der Sensoren. Bei Updates alle Dateien erneut
 kopieren, HA neu starten und die Browserseite neu laden.
 
-**Datenkarten und Download sind in Version 0.4.0 nur für HA-Administratoren
+**Datenkarten und Download sind in Version 0.4.1 nur für HA-Administratoren
 zugänglich.** Sensoren folgen normalen HA-Berechtigungen. Statische Frontend-
 Dateien enthalten nur Code, keine Proben. Kein öffentlicher Archiv-Endpunkt,
 keine Router-Portfreigabe und keine zusätzlichen Zugangsdaten erforderlich.
@@ -92,7 +92,7 @@ Kartenauswahl oder als manuelle Karten hinzugefügt werden. Bestehende
 | `custom:whisky-buddy-overview-card` | Große Metrikkacheln, letzte Verkostung, Sicherungsstatus, Gesicht und Witz |
 | `custom:whisky-buddy-tasting-card` | Alle Proben des neuesten datierten Verkostungstags; ältere und undatierte Proben bleiben im Archiv |
 | `custom:whisky-buddy-water-card` | Nur Wasserexperimente, mit Original-/Wasservergleich |
-| `custom:whisky-buddy-face-card` | Passives Gesicht mit Whisky-Witz, ohne Daten- oder Gerätezugriff |
+| `custom:whisky-buddy-face-card` | Passives Gesicht mit Whisky-Witz, ohne Archiv- oder Geräteabruf; Website-Adresse aus HA |
 
 Die warmen Bernsteinfarben passen sich dem hellen/dunklen HA-Theme an. Bewertungen
 haben farbige Balken, Original und Wasser unterschiedliche Farben. Es gibt keine
@@ -141,7 +141,7 @@ joke: "Whisky reift im Fass. Ich reife auf dem Sofa."
   einem tagesabhängigen Buddy-Witz und rotiert durch die zwölf vorhandenen Witze.
 - `joke_index`: optional feste Nummer ab `0`; größere Nummern werden zyklisch
   auf die zwölf Witze abgebildet.
-- `entry_id`: optional bei Datenkarten zur Auswahl eines bestimmten Buddys.
+- `entry_id`: optional bei allen Karten zur Auswahl eines bestimmten Buddys.
 
 ### Website öffnen
 
@@ -150,15 +150,23 @@ in einem neuen Browser-Tab öffnet. Datenkarten verwenden automatisch die aktuel
 konfigurierte IP des ausgewählten Buddys, auch wenn die letzte Sicherung fehlgeschlagen
 ist. Bei einem Buddy-Wechsel wird der alte Link bis zur neuen Antwort deaktiviert.
 
-Die reine Gesichtskarte greift weiterhin nicht auf das HA-Archiv oder Gerät zu;
-hier die vollständige Website-Adresse ergänzen:
+Auch die Gesichtskarte ermittelt die Website **automatisch** aus den geladenen
+Whisky-Buddy-Einträgen in HA. Ohne `entry_id` verwendet sie den ersten Buddy,
+wie die Datenkarten. Bei mehreren Geräten lässt sich der gewünschte Eintrag
+mit `entry_id` festlegen. Sichtbare Karten aktualisieren diese Metadaten alle
+30 Sekunden; sie rufen weder Proben noch das Gerät dafür ab.
+
+`website_url` bleibt ein optionaler manueller Override und hat Vorrang:
 
 ```yaml
 type: custom:whisky-buddy-face-card
 website_url: http://192.168.178.187/
 ```
 
-Ohne Adresse ist der Button der Gesichtskarte deaktiviert. Es sind nur HTTP-/HTTPS-
+Die automatische Ermittlung benötigt ein HA-Administratorkonto. Ohne Berechtigung
+oder ohne geladenen Buddy bleibt der Button deaktiviert; Gesicht und Witze
+funktionieren trotzdem. Eine manuelle `website_url` funktioniert auch ohne Admin
+und ohne Metadatenabrufe. Es sind nur HTTP-/HTTPS-
 Adressen ohne eingebettete Zugangsdaten erlaubt. Der Button sendet keine automatischen
 Anfragen und überträgt keine Tokens. Dein **Browser** muss den Buddy erreichen können;
 bei Fernzugriff auf HA ist dafür gegebenenfalls ein VPN ins Heimnetz nötig, keine
@@ -196,10 +204,11 @@ von den Ausdruckswechseln unberührt.
 
 **Die Gesichter sind lokale Illustrationen, keine Live-Spiegelung des Geräts.**
 Keine Klicks, Schreibbefehle oder Geräteanfragen durch das Gesicht.
-Die reine Gesichtskarte benötigt kein Administratorkonto. Sie enthält nur lokale
-Illustrationen und Witze. Probeninhalte bleiben über HA authentifiziert geschützt.
+Gesicht und Witze benötigen kein Administratorkonto. Die automatische Website-
+Ermittlung verwendet nur authentifizierte HA-Metadaten, keine Proben. Probeninhalte
+bleiben über HA authentifiziert geschützt.
 
-### Aktualisierung von 0.1.0 / 0.2.0 / 0.3.0
+### Aktualisierung von 0.1.0 / 0.2.0 / 0.3.0 / 0.4.0
 
 Den vollständigen Ordner `custom_components/whisky_buddy/` erneut nach HA kopieren,
 auch die Frontend-Dateien `faces.js`, `presentation.js` und `animation.js`. HA neu starten
@@ -257,7 +266,7 @@ Archiv nicht; beschädigtes JSON wird vor dem HA-Ladevorgang erkannt.
   trotzdem herunterladen:** ein neuer Eintrag bekommt eine neue ID und verbindet
   sich nicht automatisch mit dem alten Archiv.
 - Eine vollständige HA-Backup-Wiederherstellung erhält Eintrags-ID und Speicher.
-  Version 0.4.0 bietet noch keinen Archivimport oder Wiederverknüpfungsdialog.
+  Version 0.4.1 bietet noch keinen Archivimport oder Wiederverknüpfungsdialog.
 - Auch der Buddy hat keinen Import-Endpunkt. JSON-Download ist noch keine
   Wiederherstellung auf dem Gerät. Keine Bearbeitung oder Löschung aus HA.
 

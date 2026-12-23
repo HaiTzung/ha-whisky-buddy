@@ -1,7 +1,7 @@
 """Integration constants."""
 
 DOMAIN = "whisky_buddy"
-VERSION = "0.4.0"
+VERSION = "0.4.1"
 CONF_INTERVAL = "scan_interval"
 DEFAULT_INTERVAL = 60
 STORE_VERSION = 1

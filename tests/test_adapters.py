@@ -255,6 +255,21 @@ class Connection:
         self.error = code
 
 
+def test_entries_return_website_metadata_only_to_admins(ha):
+    ws = importlib.import_module("whisky_test.websocket")
+    entries = [
+        SimpleNamespace(entry_id="one", title="Buddy", state=ha.State.LOADED, data={"host": "192.168.1.10"}),
+        SimpleNamespace(entry_id="two", title="Other", state=ha.State.NOT_LOADED, data={"host": "192.168.1.11"}),
+    ]
+    hass = SimpleNamespace(config_entries=SimpleNamespace(async_entries=lambda domain: entries))
+    connection = Connection()
+    ws.entries(hass, connection, {"id": 1})
+    assert connection.result == [{"entry_id": "one", "title": "Buddy", "website_url": "http://192.168.1.10/"}]
+    denied = Connection(False)
+    ws.entries(hass, denied, {"id": 2})
+    assert denied.error == "unauthorized" and denied.result is None
+
+
 def test_websocket_guards_and_page(ha, payload):
     ws = importlib.import_module("whisky_test.websocket")
     model = importlib.import_module("whisky_test.model")
