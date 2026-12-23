@@ -1,139 +1,134 @@
-# Whisky-Buddy für Home Assistant — Plan
+# Whisky-Buddy für Home Assistant
 
-Eine eigenständige Custom Integration, ohne lokalen Checkout von Home Assistant
-Core. Die Firmware bleibt im benachbarten Verzeichnis `monitor-buddy/` unverändert.
+Eigenständige Custom Integration für **Home Assistant 2026.12.1**, Version
+**0.1.0**. Sie sichert gespeicherte Proben über `/json`, zeigt sie in einer
+Lovelace-Karte an und liefert Verkostungsmetriken.
 
-## Einrichtung
+**Kein HA-Core-Checkout, kein Devcontainer und kein lokal gestarteter HA-Server
+notwendig.** Keine Firmwareänderungen; keine Schreibzugriffe auf den Buddy.
 
-- Einrichtung über **Einstellungen → Geräte & Dienste → Integration hinzufügen**.
-- Konfiguration mit der IPv4-Adresse des Whisky-Buddys; Verbindungstest über
-  `http://<IP>/json`. Die Firmware erwartet genau diese IP im HTTP-Host-Header.
-- IP später über die Integration änderbar, ohne das Archiv zu verlieren.
-- Vorschlag: Abruf alle 60 Sekunden, konfigurierbar; zusätzlich manuelle
-  Synchronisierung. Ein fehlgeschlagener Abruf darf keine gespeicherten Daten löschen.
-- Nur lokale, lesende HTTP-Zugriffe. Keine Router-Portfreigabe, keine Schreib- oder
-  Löschbefehle an den Buddy und keine zusätzlichen Zugangsdaten erforderlich.
+## Funktionen
 
-## Dauerhaftes Archiv
+- Einrichtung mit IPv4-Adresse; später über **Neu konfigurieren** ändern,
+  ohne das Archiv zu verlieren.
+- Sicherung alle 60 Sekunden; unter **Konfigurieren** zwischen 30 und 3600 Sekunden
+  einstellbar. Zusätzlich Button **Jetzt sichern**.
+- UUID-Archiv: neue Proben hinzufügen, höhere Revisionen übernehmen und frühere
+  Fassungen behalten. Auf dem Buddy fehlende Proben bleiben archiviert.
+- Gleiche Revision mit anderem Inhalt oder veränderte Identität erzeugt einen
+  Konflikt, statt die aktuelle Fassung zu ersetzen. Ältere Revisionen werden ignoriert.
+- Karte mit Datumsgruppen, Suche, Wasserfilter und Seiten mit je 50 Proben.
+- Sieben Bewertungen, Metadaten, Notizen und **Pur / Mit Wasser**. `null` ist
+  **Nicht bewertet**, bestätigte `0` bleibt **0 / 5**.
+- JSON-Download einschließlich früherer Fassungen, Konflikte und letztem
+  erfolgreichen Export. Unfertige Entwürfe werden nicht gespeichert.
+- Archiv bleibt offline sichtbar. **Sicherungsverbindung** und Fehleranzeige
+  melden gescheiterte Abrufe/Sicherungen; **Proben auf dem Buddy** ist dann nicht verfügbar.
 
-- Integrationseigener, versionierter Speicher über Home Assistants `Store` in
-  `/config/.storage/`; unabhängig von der Aufbewahrungsdauer des Recorders.
-- Zusammenführen anhand der unveränderlichen Sample-UUID, nicht anhand der IP,
-  des Namens oder der Probennummer.
-- Originalfelder einschließlich unbekannter Felder, `at: null`, bestätigter
-  Null-Bewertungen und Wasserexperimenten erhalten.
-- Neuere Revisionen übernehmen; ältere Revisionen nicht über neuere schreiben.
-  Unterschiedliche Inhalte mit gleicher Revision als Konflikt behandeln, nicht
-  stillschweigend überschreiben. Vorschlag: frühere Versionen im Archiv erhalten.
-- Fehlende Proben nach einem Abruf niemals aus dem HA-Archiv entfernen: Der Buddy
-  löscht ältere Proben nach sechs Kalendermonaten und exportiert nur lesbare Dateien.
-  „Nicht im letzten Export enthalten“ bedeutet deshalb nicht sicher „gelöscht“.
-- Unfertige Entwürfe separat als Live-Information behandeln, nicht als gespeicherte
-  Proben zählen oder archivieren.
-- Ungültige Antworten, unbekannte Export-Schemas und Netzwerkfehler dürfen das
-  bisherige Archiv nicht ersetzen. Erfolgszeitpunkt erst nach erfolgreichem Speichern
-  aktualisieren. Schreibzugriffe serialisieren.
-- Letzten erfolgreichen Roh-Export zusätzlich erhalten; JSON-Download des gesamten
-  HA-Archivs vorsehen. Das Archiv kann nur Daten sichern, die HA mindestens einmal
-  erfolgreich abgerufen hat.
-- HA-Backups müssen den Integrationsspeicher einschließen. Entfernen der Integration
-  und Löschen des Archivs brauchen eine explizite, dokumentierte Regel.
-- Ein JSON-Download ist noch keine Wiederherstellung auf den Buddy: Die Firmware
-  besitzt derzeit keinen Import-Endpunkt.
+## Auf deiner vorhandenen HA-Instanz installieren
 
-## Darstellung in Home Assistant
+1. Den gesamten Ordner **`custom_components/whisky_buddy/`** nach
+   **`/config/custom_components/whisky_buddy/`** kopieren, einschließlich
+   `frontend/` und `translations/`. Andere Integrationen nicht verändern.
+2. **Home Assistant neu starten.**
+3. **Einstellungen → Geräte & Dienste → Integration hinzufügen → Whisky-Buddy**.
+4. Lokale IPv4-Adresse eingeben, z. B. `192.168.178.187`, ohne URL, Port oder Pfad.
+   HA muss `http://<IP>/json` aus seinem Netzwerk erreichen können.
+5. Die Sensoren und **Jetzt sichern** prüfen.
+6. Dashboard bearbeiten und eine **manuelle Karte** hinzufügen:
 
-Vorschlag: eine mitgelieferte Lovelace-Karte, statt aller Proben als Attribute einer
-Sensor-Entität. So landet nicht bei jeder Änderung das gesamte Archiv im Recorder.
+   ```yaml
+   type: custom:whisky-buddy-card
+   title: Whisky-Buddy
+   ```
 
-- Datumsgruppen, neueste zuerst; Tagesgrenzen nach HA-Zeitzone, da `/json` keine
-  lokale Geräte-Zeitzone exportiert. Undatierte Proben separat am Ende anzeigen.
-- Whiskyname als Titel, ersatzweise **Probe N**.
-- Detailansicht mit allen sieben Bewertungen, Herkunft, ABV, Alter, Notizen,
-  Erstellungsdatum, UUID und Vergleich **Pur / Mit Wasser**.
-- Suche und Filter sowie schrittweises Laden größerer Archive.
-- Archiv bleibt bei ausgeschaltetem Buddy sichtbar; Verbindungsstatus und letzter
-  erfolgreicher Abgleich werden separat angezeigt.
-- Archivzugriff über authentifizierte HA-WebSocket-Befehle, nicht über eine
-  öffentliche Datei oder einen ungeschützten HTTP-Endpunkt.
-- Texte auf Deutsch mit korrekt dargestellten Umlauten; sämtliche importierten
-  Texte als Text anzeigen, niemals als HTML ausführen.
+Die Integration registriert das Kartenmodul selbst; keine zusätzliche Ressource
+nötig. Bei mehreren Buddys bietet die Karte eine Auswahl. Optional auf einen
+Eintrag festlegen:
 
-## Metriken
-
-Geplant sind kleine Sensor-Entitäten für:
-
-- **Archivierte Proben:** Anzahl unterschiedlicher UUIDs im HA-Archiv.
-- **Proben auf dem Buddy:** Anzahl im letzten erfolgreichen Export; bei Ausfall
-  als veraltet beziehungsweise nicht verfügbar kennzeichnen.
-- **Verkostungen dieses Jahr / diesen Monat / heute:** Definition noch festlegen.
-- **Proben ohne Datum** und **Proben mit Wasserexperiment**.
-- **Letzte Verkostung**, **Letzte erfolgreiche Sicherung** und Verbindungsstatus.
-
-Zeitbezogene Metriken ausschließlich aus bekannten Erstellungszeitpunkten in der
-HA-Zeitzone berechnen, nicht aus dem ersten Abrufzeitpunkt. Auch beim Monats- oder
-Jahreswechsel ohne neue Gerätedaten aktualisieren.
-
-### Noch zu entscheiden: Was zählt als Verkostung?
-
-Der aktuelle Export enthält pro gespeicherter Probe eine UUID, einen
-Erstellungszeitpunkt und optional ein Wasserexperiment. Er enthält keine eigene
-Historie wiederholter Verkostungen oder Sitzungs-IDs. Bearbeitungen erhöhen die
-Revision, sind aber nicht automatisch neue Verkostungen.
-
-Mögliche Definitionen:
-
-1. Eine gespeicherte Probe = eine Verkostung. Gesamtverkostungen und Gesamtproben
-   sind dann gleich; die Monats-/Jahreswerte zählen datierte Proben.
-2. Ein Tag mit mindestens einer datierten Probe = ein Verkostungstag. Diesen Wert
-   ausdrücklich **Verkostungstage** nennen, nicht Sitzungen.
-3. Pur und Wasser separat zählen. Das ist eine vereinbarte Ableitung, keine
-   verlässlich exportierte Ereignishistorie; Wasser hat aktuell kein eigenes Datum.
-
-Für echte wiederholte Verkostungen derselben Probe wäre später ein eigenes
-Ereignismodell auf dem Buddy oder in HA erforderlich.
-
-## Minimale Entwicklungsumgebung
-
-Geplante Struktur:
-
-```text
-ha-integration/
-  custom_components/whisky_buddy/
-    manifest.json
-    __init__.py
-    config_flow.py
-    coordinator.py
-    api.py
-    archive.py
-    sensor.py
-    websocket.py
-    strings.json
-    translations/de.json
-    frontend/whisky-buddy-card.js
-  tests/
-  pyproject.toml
-  README.md
+```yaml
+type: custom:whisky-buddy-card
+entry_id: DEINE_CONFIG_ENTRY_ID
 ```
 
-- Kleine virtuelle Python-Umgebung für Archiv-, Validierungs-, Sortier- und
-  Metriktests mit `pytest`; diese Logik soll ohne HA-Imports testbar sein.
-- Frontendtests mit Nodes eingebautem Test-Runner, ohne Frontend-Buildsystem.
-- Kein HA-Core-Checkout, kein Core-Devcontainer, kein lokal laufender HA-Server.
-- Installation zum Integrationstest durch Kopieren von
-  `custom_components/whisky_buddy` nach `/config/custom_components/whisky_buddy`
-  in eine vorhandene HA-Installation und anschließenden Neustart.
-- Tests ohne HA prüfen nicht das tatsächliche Config-Flow-/Entity-/Frontend-
-  Verhalten. Dieses muss zusätzlich in der vorhandenen HA-Installation geprüft
-  werden; die unterstützte HA-Version muss vor der Implementierung feststehen.
+Die ID steht im Attribut `entry_id` der Sensoren. Bei Updates alle Dateien erneut
+kopieren, HA neu starten und die Browserseite neu laden.
 
-## Umsetzung in Etappen
+**Archivkarte und Download sind in Version 0.1.0 nur für HA-Administratoren
+zugänglich.** Sensoren folgen normalen HA-Berechtigungen. Statische Frontend-
+Dateien enthalten nur Code, keine Proben. Kein öffentlicher Archiv-Endpunkt,
+keine Router-Portfreigabe und keine zusätzlichen Zugangsdaten erforderlich.
 
-1. IP-Einrichtung, validierter Abruf, dauerhaftes UUID-Archiv, Offline-Verhalten und
-   Tests für Zusammenführung und Fehlerfälle.
-2. Sensoren, deutsche Übersetzungen, manuelle Synchronisierung und Archivexport.
-3. Authentifizierter Archivzugriff und Lovelace-Karte mit Datumsgruppen und Details.
-4. Installationstest in der vorhandenen HA-Version und dokumentierter Backup-Test.
+## Sensoren und Verkostungszählung
 
-Offen vor der Implementierung: verwendete HA-Version, Definition der
-Verkostungsmetriken und Zustimmung zur mitgelieferten Lovelace-Karte.
+- **Archivierte Proben:** unterschiedliche UUIDs.
+- **Proben auf dem Buddy:** Anzahl im letzten erfolgreich gesicherten Abruf.
+- **Verkostungen gesamt / dieses Jahr / diesen Monat / heute:** unterschiedliche
+  datierte Erstellungstage mit mindestens einer archivierten Probe.
+- **Proben ohne Datum**, **Proben mit Wasserexperiment**, **Archivkonflikte**.
+- **Letzte Verkostung:** neuester bekannter Erstellungszeitpunkt einer Probe.
+- **Letzte erfolgreiche Sicherung:** HA-Abrufzeitpunkt nach erfolgreichem Speichern.
+
+Ein Abend mit sechs Proben am selben Datum zählt **einmal**. Die **HA-Zeitzone**
+bestimmt Tagesgruppen und Kalendergrenzen; über Mitternacht zählt ein Abend
+zunächst als zwei Tage. Mehrere Sitzungen am selben Tag sind nicht unterscheidbar.
+Undatierte Proben zählen nicht als Verkostungen und erhalten kein erfundenes Datum.
+Bearbeitungen und Wasserexperimente erzeugen keine neue Verkostung. Kalenderwerte
+aktualisieren sich beim nächsten Poll, auch wenn der Buddy offline ist.
+
+## Bearbeitungen und Backups
+
+Auf dem Buddy oder seiner Website bearbeiten. Die Firmware erhöht `revision`;
+HA übernimmt die neue Fassung beim nächsten Abruf und behält die vorherige.
+**Änderung erkannt am** ist nicht der exakte Bearbeitungszeitpunkt. Zwischenstände
+zwischen zwei Abrufen sind nicht rekonstruierbar.
+
+Archiv: **`/config/.storage/whisky_buddy.<entry_id>.archive`**, versioniert über
+HA `Store`, unabhängig von Recorder-Aufbewahrung. Atomare, private Speicherung mit
+anschließender Prüfung durch erneutes Lesen vom Datenträger: Neue Daten werden
+erst nach erfolgreicher Prüfung veröffentlicht. Fehler ersetzen das bisherige
+Archiv nicht; beschädigtes JSON wird vor dem HA-Ladevorgang erkannt.
+
+- HA-Backups verwenden, die Eintragskonfiguration **und `.storage`** enthalten.
+  Zusätzlich **Archiv herunterladen** und die Datei extern sichern.
+- Keine automatische Archivlöschung; auch die Versionshistorie wächst. Speicher überwachen.
+- Nur mindestens einmal erfolgreich abgerufene Proben sind sicherbar. HA verhindert
+  nicht die automatische Sechs-Monats-Löschung auf dem Buddy.
+- Entfernen/Entladen der Integration löscht das Archiv **nicht**. **Vor Entfernen
+  trotzdem herunterladen:** ein neuer Eintrag bekommt eine neue ID und verbindet
+  sich nicht automatisch mit dem alten Archiv.
+- Eine vollständige HA-Backup-Wiederherstellung erhält Eintrags-ID und Speicher.
+  Version 0.1.0 bietet noch keinen Archivimport oder Wiederverknüpfungsdialog.
+- Auch der Buddy hat keinen Import-Endpunkt. JSON-Download ist noch keine
+  Wiederherstellung auf dem Gerät. Keine Bearbeitung oder Löschung aus HA.
+
+## Minimal lokal testen
+
+Python **3.12+**, Node **24**; kein HA-Paket installieren:
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-test.txt
+.venv/bin/python -m pytest -q
+.venv/bin/ruff check .
+node --test tests/*.test.mjs
+```
+
+Tests prüfen echte Validierungs-, Archiv-, HTTP- und Metrikmodule ohne HA.
+HA-Adapter- und Karten-Tests verwenden kleine Testdoubles, nicht einen echten
+HA-Server oder Browser. **Ein Installationstest in HA 2026.12.1 bleibt erforderlich.**
+
+### Auf HA prüfen
+
+1. Erste Sicherung, Karte und Archivdownload öffnen.
+2. Probe am Buddy bearbeiten: neue Revision und frühere Fassung im Download prüfen.
+3. Bereits gesicherte, entbehrliche Testprobe auf dem Buddy löschen: Archiv bleibt.
+4. Buddy ausschalten und HA neu starten: Archiv bleibt sichtbar, Verbindung aus.
+5. IP neu konfigurieren und Intervall ändern: Archiv bleibt erhalten.
+6. HA-Backup erstellen und enthaltenen Archivspeicher kontrollieren.
+
+Bei `Custom element doesn't exist`: `frontend/` vollständig kopieren, HA neu
+starten, Browser neu laden. Bei Verbindungsfehlern `/json` aus dem **HA-Netzwerk**
+testen. Bei `unauthorized`: Karte mit Administratorkonto öffnen.
+
+Der ursprüngliche [Plan](docs/PLAN.md) bleibt als Referenz erhalten.

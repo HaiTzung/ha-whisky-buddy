@@ -1,0 +1,37 @@
+{
+  "title": "Whisky-Buddy",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Whisky-Buddy verbinden",
+        "description": "Die lokale IPv4-Adresse des Buddys eingeben. Gesicherte Proben bleiben in HA erhalten, auch wenn sie auf dem Buddy gelöscht werden. Archivkarte und Download benötigen ein HA-Administratorkonto.",
+        "data": {"host": "IPv4-Adresse"},
+        "data_description": {"host": "Nur die IP, ohne http://, Port oder Pfad."}
+      },
+      "reconfigure": {
+        "title": "Buddy-Adresse ändern",
+        "description": "Nur die Verbindung ändern; das bestehende Archiv bleibt erhalten. Bitte denselben Buddy verwenden.",
+        "data": {"host": "IPv4-Adresse"},
+        "data_description": {"host": "Neue lokale IP des bisherigen Buddys."}
+      }
+    },
+    "error": {
+      "cannot_connect": "Buddy nicht erreichbar. IP und Verbindung aus dem HA-Netzwerk prüfen.",
+      "invalid_data": "Ungültige IP oder kein unterstützter Whisky-Buddy-JSON-Export. Firmware und /json prüfen."
+    },
+    "abort": {
+      "already_configured": "Diese IP ist bereits eingerichtet.",
+      "reconfigure_successful": "Verbindung aktualisiert; Archiv erhalten."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Automatische Sicherung",
+        "description": "Abrufintervall zwischen 30 und 3600 Sekunden. Standard: 60 Sekunden.",
+        "data": {"scan_interval": "Abrufintervall (Sekunden)"},
+        "data_description": {"scan_interval": "Gespeicherte Proben werden regelmäßig über /json gesichert."}
+      }
+    }
+  }
+}
