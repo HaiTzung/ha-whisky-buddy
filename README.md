@@ -1,7 +1,7 @@
 # Whisky-Buddy für Home Assistant
 
 Eigenständige Custom Integration für **Home Assistant 2026.12.1**, Version
-**0.1.0**. Sie sichert gespeicherte Proben über `/json`, zeigt sie in einer
+**0.2.0**. Sie sichert gespeicherte Proben über `/json`, zeigt sie in mehreren
 Lovelace-Karte an und liefert Verkostungsmetriken.
 
 **Kein HA-Core-Checkout, kein Devcontainer und kein lokal gestarteter HA-Server
@@ -54,10 +54,97 @@ entry_id: DEINE_CONFIG_ENTRY_ID
 Die ID steht im Attribut `entry_id` der Sensoren. Bei Updates alle Dateien erneut
 kopieren, HA neu starten und die Browserseite neu laden.
 
-**Archivkarte und Download sind in Version 0.1.0 nur für HA-Administratoren
+**Datenkarten und Download sind in Version 0.2.0 nur für HA-Administratoren
 zugänglich.** Sensoren folgen normalen HA-Berechtigungen. Statische Frontend-
 Dateien enthalten nur Code, keine Proben. Kein öffentlicher Archiv-Endpunkt,
 keine Router-Portfreigabe und keine zusätzlichen Zugangsdaten erforderlich.
+
+## Fünf Dashboard-Karten
+
+Alle Karten werden vom gleichen Modul registriert und können separat in der
+Kartenauswahl oder als manuelle Karten hinzugefügt werden. Bestehende
+`custom:whisky-buddy-card`-Konfigurationen bleiben gültig.
+
+| Kartentyp | Anzeige |
+|---|---|
+| `custom:whisky-buddy-card` | Komplettes Archiv, Suche, Datumsgruppen und Proben-Details |
+| `custom:whisky-buddy-overview-card` | Große Metrikkacheln, letzte Verkostung, Sicherungsstatus, Gesicht und Witz |
+| `custom:whisky-buddy-tasting-card` | Alle Proben des neuesten datierten Verkostungstags; ältere und undatierte Proben bleiben im Archiv |
+| `custom:whisky-buddy-water-card` | Nur Wasserexperimente, mit Original-/Wasservergleich |
+| `custom:whisky-buddy-face-card` | Passives Gesicht mit Whisky-Witz, ohne Daten- oder Gerätezugriff |
+
+Die warmen Bernsteinfarben passen sich dem hellen/dunklen HA-Theme an. Bewertungen
+haben farbige Balken, Original und Wasser unterschiedliche Farben. Es gibt keine
+neuen Sensoren und keine zusätzlichen Buddy-Abrufe je Karte: Datenkarten lesen
+alle 30 Sekunden das vorhandene HA-Archiv.
+
+Browser-Demos mit synthetischen Beispieldaten (keine HA-Screenshots):
+[helles Theme](docs/media/cards-light.png) · [dunkles Theme](docs/media/cards-dark.png).
+
+Zum Beispiel drei kompakte Karten nebeneinander oder untereinander:
+
+```yaml
+type: vertical-stack
+cards:
+  - type: custom:whisky-buddy-overview-card
+  - type: custom:whisky-buddy-tasting-card
+  - type: custom:whisky-buddy-water-card
+```
+
+Nur ein dekoratives Gesicht mit Witz:
+
+```yaml
+type: custom:whisky-buddy-face-card
+title: Papas Whisky-Buddy
+face_style: classic
+face_mood: happy
+```
+
+Gesichtsoptionen gelten auch für die Datenkarten:
+
+```yaml
+type: custom:whisky-buddy-overview-card
+show_face: true
+show_joke: true
+face_style: cat
+face_mood: sleepy
+joke: "Whisky reift im Fass. Ich reife auf dem Sofa."
+```
+
+- `face_style`: `classic`, `cat`, `robot` oder `minimal`.
+- `face_mood`: `normal`, `happy`, `sleepy`, `surprised`, `suspicious` oder `love`.
+- `show_face` / `show_joke`: unabhängig mit `false` ausblenden. Im Archiv sind
+  beide standardmäßig aus, in den neuen Karten an.
+- `joke`: optional eigener Text. Ohne eigenen Text wird einer der zwölf
+  vorhandenen Buddy-Witze pro lokalem Tag gewählt, stabil bis zum nächsten Tag.
+  Tageswechsel erscheint bei der nächsten Kartenaktualisierung.
+- `joke_index`: optional feste Nummer ab `0`; größere Nummern werden zyklisch
+  auf die zwölf Witze abgebildet.
+- `entry_id`: optional bei Datenkarten zur Auswahl eines bestimmten Buddys.
+
+**Die Gesichter sind statische Illustrationen, keine Live-Spiegelung des Geräts.**
+Keine Klicks, Animationen, Schreibbefehle oder Geräteanfragen durch das Gesicht.
+Die reine Gesichtskarte benötigt kein Administratorkonto. Sie enthält nur lokale
+Illustrationen und Witze. Probeninhalte bleiben über HA authentifiziert geschützt.
+
+### Aktualisierung von 0.1.0
+
+Den vollständigen Ordner `custom_components/whisky_buddy/` erneut nach HA kopieren,
+auch die neuen Frontend-Dateien `faces.js` und `presentation.js`. HA neu starten
+und Browser hart neu laden. **Die vorhandene Integration nicht entfernen oder
+neu anlegen:** Eintrags-ID, Sensoren und Archiv bleiben unverändert. Das neue
+Frontend-Modul erhält einen neuen Versionsparameter, um alten Cache zu vermeiden.
+
+Eine eigenständige [Browser-Vorschau](tools/card-preview.html) mit ausdrücklich
+synthetischen Beispieldaten liegt bei. Lokal optional mit einem einfachen
+HTTP-Server öffnen; sie benötigt keinen HA-Server und verändert kein Archiv:
+
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1
+```
+
+Dann `http://127.0.0.1:8000/tools/card-preview.html` öffnen, für ein dunkles
+Theme `?dark` anhängen. Die Vorschau ist kein HA-Installationstest.
 
 ## Sensoren und Verkostungszählung
 
@@ -98,7 +185,7 @@ Archiv nicht; beschädigtes JSON wird vor dem HA-Ladevorgang erkannt.
   trotzdem herunterladen:** ein neuer Eintrag bekommt eine neue ID und verbindet
   sich nicht automatisch mit dem alten Archiv.
 - Eine vollständige HA-Backup-Wiederherstellung erhält Eintrags-ID und Speicher.
-  Version 0.1.0 bietet noch keinen Archivimport oder Wiederverknüpfungsdialog.
+  Version 0.2.0 bietet noch keinen Archivimport oder Wiederverknüpfungsdialog.
 - Auch der Buddy hat keinen Import-Endpunkt. JSON-Download ist noch keine
   Wiederherstellung auf dem Gerät. Keine Bearbeitung oder Löschung aus HA.
 

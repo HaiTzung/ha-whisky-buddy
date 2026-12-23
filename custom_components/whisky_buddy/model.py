@@ -193,13 +193,17 @@ def metrics(archive, time_zone, now):
     }
 
 
-def archive_page(archive, time_zone, search="", water_only=False, offset=0, limit=50):
+def archive_page(archive, time_zone, search="", water_only=False, offset=0, limit=50, latest_tasting=False):
     """Return only one sorted page, not the entire archive as entity attributes."""
     present = {sample["id"] for sample in (archive["last_export"] or {}).get("samples", [])}
     query = search.casefold().strip()
+    days = [creation_day(record["sample"], time_zone) for record in archive["records"].values() if record["sample"]["at"] is not None] if latest_tasting else []
+    tasting_day = max(days) if latest_tasting and days else None
     rows = []
     for identifier, record in archive["records"].items():
         sample = record["sample"]
+        if latest_tasting and (tasting_day is None or creation_day(sample, time_zone) != tasting_day):
+            continue
         if water_only and not isinstance(sample.get("water"), dict):
             continue
         if query and query not in json.dumps(sample, ensure_ascii=False).casefold():
@@ -211,4 +215,4 @@ def archive_page(archive, time_zone, search="", water_only=False, offset=0, limi
             "conflict_count": len(record["conflicts"]),
         })
     rows.sort(key=lambda row: (row["sample"]["at"] is not None, row["sample"]["at"] or 0, row["sample"]["sample"], row["sample"]["id"]), reverse=True)
-    return {"items": rows[offset:offset + limit], "total": len(rows), "offset": offset}
+    return {"items": rows[offset:offset + limit], "total": len(rows), "offset": offset, "tasting_day": tasting_day}

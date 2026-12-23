@@ -1,13 +1,13 @@
 import { CATEGORIES, dayLabel, groups, rating, timestamp, title } from "./helpers.js";
+import { validateFaceConfig } from "./faces.js";
+import { CARD_STYLES, element, hero, metricTile } from "./presentation.js";
 
-function element(tag, text, className) {
-  const node = document.createElement(tag);
-  if (text !== undefined) node.textContent = String(text);
-  if (className) node.className = className;
-  return node;
-}
+const TITLES = { archive: "Probenarchiv", overview: "Meine Whisky-Runden", tasting: "Letzte Verkostung", water: "Pur & mit Wasser" };
+const dailyKey = timeZone => new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
 
 export class WhiskyBuddyCard extends HTMLElement {
+  get mode() { return "archive"; }
+
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
@@ -20,6 +20,7 @@ export class WhiskyBuddyCard extends HTMLElement {
     if (config.entry_id !== undefined && typeof config.entry_id !== "string") {
       throw new Error("entry_id muss eine Zeichenkette sein.");
     }
+    validateFaceConfig(config);
     this._config = config;
     this._entry = config.entry_id || null;
     this._offset = 0;
@@ -47,30 +48,21 @@ export class WhiskyBuddyCard extends HTMLElement {
     this._request++;
   }
 
-  getCardSize() { return 8; }
+  getCardSize() { return this.mode === "overview" ? 5 : 8; }
   static getStubConfig() { return { type: "custom:whisky-buddy-card" }; }
 
   _build() {
     this.shadowRoot.replaceChildren();
-    const style = element("style", `
-      ha-card { padding: 16px; }
-      h2 { margin-top: 0; } h3 { margin-bottom: 8px; }
-      .toolbar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
-      input, select, button { font:inherit; color:var(--primary-text-color); background:var(--card-background-color); padding:8px; border:1px solid var(--divider-color); border-radius:6px; }
-      input[type=search] { flex:1; min-width:130px; } button { cursor:pointer; }
-      button:disabled { opacity:.5; cursor:default; }
-      .muted { color:var(--secondary-text-color); font-size:.9em; }
-      .error { color:var(--error-color, #c62828); }
-      .metrics { display:flex; gap:12px; flex-wrap:wrap; margin:12px 0; }
-      details { border-top:1px solid var(--divider-color); padding:12px 0; }
-      summary { cursor:pointer; font-weight:600; }
-      p { white-space:pre-wrap; overflow-wrap:anywhere; }
-      table { width:100%; border-collapse:collapse; margin:12px 0; }
-      th, td { text-align:left; padding:6px; border-bottom:1px solid var(--divider-color); }
-      .pagination { display:flex; justify-content:space-between; align-items:center; margin-top:12px; }
-    `);
+    const style = element("style", CARD_STYLES);
     const card = element("ha-card");
-    card.append(element("h2", this._config.title || "Whisky-Buddy"));
+    const heading = element("div", undefined, "heading");
+    const titleBlock = element("div");
+    titleBlock.append(element("p", "WHISKY-BUDDY", "eyebrow"), element("h2", this._config.title || TITLES[this.mode]));
+    this._badge = element("span", "Archiv", "badge");
+    heading.append(titleBlock, this._badge);
+    this._hero = element("div");
+    this._summary = element("p", "", "muted");
+    card.append(heading, this._hero);
     this._select = element("select");
     this._select.setAttribute("aria-label", "Whisky-Buddy auswählen");
     this._select.addEventListener("change", () => {
@@ -83,6 +75,7 @@ export class WhiskyBuddyCard extends HTMLElement {
     this._search.type = "search";
     this._search.placeholder = "Proben durchsuchen …";
     this._search.maxLength = 200;
+    this._search.hidden = this.mode === "overview";
     this._search.setAttribute("aria-label", "Proben durchsuchen");
     this._search.addEventListener("input", () => {
       clearTimeout(this._searchTimer);
@@ -94,7 +87,8 @@ export class WhiskyBuddyCard extends HTMLElement {
     this._water.addEventListener("change", () => { this._offset = 0; void this._load(); });
     const waterLabel = element("label");
     waterLabel.append(this._water, document.createTextNode(" Mit Wasser"));
-    const sync = element("button", "Jetzt sichern");
+    waterLabel.hidden = this.mode === "overview" || this.mode === "water";
+    const sync = element("button", "Jetzt sichern", "primary");
     sync.addEventListener("click", async () => {
       if (!this._entry) return;
       sync.disabled = true;
@@ -112,15 +106,18 @@ export class WhiskyBuddyCard extends HTMLElement {
     this._error = element("p", "", "error");
     this._error.setAttribute("role", "alert");
     this._metrics = element("div", undefined, "metrics");
+    this._metrics.hidden = !["archive", "overview"].includes(this.mode);
     this._list = element("div");
+    this._list.hidden = this.mode === "overview";
     this._previous = element("button", "Zurück");
     this._previous.addEventListener("click", () => { this._offset = Math.max(0, this._offset - 50); void this._load(); });
     this._next = element("button", "Weiter");
     this._next.addEventListener("click", () => { this._offset += 50; void this._load(); });
     this._page = element("span", "", "muted");
     const pagination = element("div", undefined, "pagination");
+    pagination.hidden = this.mode === "overview";
     pagination.append(this._previous, this._page, this._next);
-    card.append(toolbar, this._status, this._error, this._metrics, this._list, pagination);
+    card.append(this._metrics, this._summary, toolbar, this._status, this._error, this._list, pagination);
     this.shadowRoot.append(style, card);
   }
 
@@ -137,6 +134,7 @@ export class WhiskyBuddyCard extends HTMLElement {
       }
       if (!this._entry) this._entry = entries[0]?.entry_id;
       this._select.value = this._entry || "";
+      this._select.hidden = entries.length < 2;
       if (!this._entry || !entries.some(entry => entry.entry_id === this._entry)) {
         throw new Error("Bitte zuerst die Whisky-Buddy-Integration einrichten und gegebenenfalls entry_id prüfen.");
       }
@@ -148,11 +146,14 @@ export class WhiskyBuddyCard extends HTMLElement {
     if (!this._entry) return;
     const request = ++this._request;
     try {
-      const result = await this._hass.callWS({
+      const message = {
         type: "whisky_buddy/archive", entry_id: this._entry,
-        search: this._search.value || "", water_only: this._water.checked,
-        offset: this._offset, limit: 50,
-      });
+        search: this.mode === "overview" ? "" : this._search.value || "",
+        water_only: this.mode === "water" || this._water.checked,
+        offset: this._offset, limit: this.mode === "overview" ? 1 : 50,
+      };
+      if (this.mode === "tasting") message.latest_tasting = true;
+      const result = await this._hass.callWS(message);
       if (request !== this._request) return;
       this._error.textContent = "";
       this._render(result);
@@ -165,11 +166,25 @@ export class WhiskyBuddyCard extends HTMLElement {
 
   _render(result) {
     const m = result.metrics;
+    this._badge.textContent = result.online ? "● Gesichert" : "● Offline-Archiv";
+    this._badge.className = `badge ${result.online ? "online" : "offline"}`;
+    this._hero.replaceChildren(hero({
+      ...this._config,
+      show_face: this._config.show_face ?? this.mode !== "archive",
+      show_joke: this._config.show_joke ?? this.mode !== "archive",
+    }, `${this._entry}|${this.mode}`, dailyKey(result.time_zone)));
+    this._summary.textContent = this.mode === "tasting"
+      ? result.tasting_day ? `${dayLabel(result.tasting_day)} · ${result.total} passende Proben dieser Runde` : "Noch keine datierte Verkostung im Archiv."
+      : this.mode === "water" ? `${result.total} passende Wasserexperimente · Originalbewertungen bleiben erhalten.` : "";
     this._status.textContent = `${result.online ? "Buddy erreichbar" : "Buddy offline oder Sicherung fehlgeschlagen — Archiv bleibt verfügbar"} · Letzte Sicherung: ${timestamp(m.last_backup, result.time_zone)}`;
     if (result.error) this._error.textContent = result.error;
     this._metrics.replaceChildren();
     for (const [key, label] of [["samples_total", "Proben"], ["tastings_total", "Verkostungen"], ["tastings_month", "Diesen Monat"], ["tastings_year", "Dieses Jahr"]]) {
-      this._metrics.append(element("span", `${label}: ${m[key]}`));
+      this._metrics.append(metricTile(m[key], label));
+    }
+    if (this.mode === "overview") {
+      for (const [key, label] of [["samples_water", "Mit Wasser"], ["samples_undated", "Ohne Datum"]]) this._metrics.append(metricTile(m[key], label));
+      this._summary.textContent = `Letzte Verkostung: ${timestamp(m.last_tasting, result.time_zone)}`;
     }
     this._list.replaceChildren();
     if (!result.items.length) this._list.append(element("p", "Keine passenden Proben im Archiv."));
@@ -184,19 +199,19 @@ export class WhiskyBuddyCard extends HTMLElement {
 
   _sample(row, timeZone) {
     const s = row.sample;
-    const details = element("details");
+    const details = element("details", undefined, "sample");
     details.open = this._expanded.has(s.id);
     details.addEventListener("toggle", () => {
       if (!details.isConnected) return;
       if (details.open) this._expanded.add(s.id); else this._expanded.delete(s.id);
     });
-    details.append(element("summary", title(s)));
-    details.append(element("p", `${s.origin || "Herkunft unbekannt"} · ${s.abv == null ? "ABV unbekannt" : `${s.abv} % vol`} · ${s.age == null ? "Alter unbekannt / NAS" : `${s.age} Jahre`}`));
+    details.append(element("summary", title(s), "sample-title"));
+    details.append(element("p", `${s.origin || "Herkunft unbekannt"} · ${s.abv == null ? "ABV unbekannt" : `${s.abv} % vol`} · ${s.age == null ? "Alter unbekannt / NAS" : `${s.age} Jahre`}`, "sample-meta"));
     details.append(element("p", `Erstellt: ${timestamp(s.at, timeZone)} · Probe ${s.sample} · Revision ${s.revision}`, "muted"));
     if (!row.present_in_last_export) details.append(element("p", "Nur im HA-Archiv — nicht im letzten Geräteexport enthalten.", "muted"));
     if (row.changed_seen) details.append(element("p", `Änderung erkannt am ${timestamp(row.changed_seen, timeZone)} · ${row.history_count} frühere Fassungen`, "muted"));
     if (row.conflict_count) details.append(element("p", `${row.conflict_count} Konflikte — aktuelle Archivfassung wurde geschützt. Details im Archivdownload.`, "error"));
-    const table = element("table");
+    const table = element("table", undefined, "rating-table");
     const head = element("tr");
     head.append(element("th", "Kategorie"), element("th", "Pur"));
     if (s.water) head.append(element("th", "Mit Wasser"));
@@ -204,8 +219,8 @@ export class WhiskyBuddyCard extends HTMLElement {
     const keys = new Set([...Object.keys(CATEGORIES), ...Object.keys(s.ratings || {}), ...Object.keys(s.water?.ratings || {})]);
     for (const key of keys) {
       const tr = element("tr");
-      tr.append(element("td", CATEGORIES[key] || key), element("td", rating(s.ratings?.[key])));
-      if (s.water) tr.append(element("td", rating(s.water.ratings?.[key])));
+      tr.append(element("td", CATEGORIES[key] || key), this._ratingCell(s.ratings?.[key]));
+      if (s.water) tr.append(this._ratingCell(s.water.ratings?.[key], true));
       table.append(tr);
     }
     details.append(table);
@@ -215,10 +230,24 @@ export class WhiskyBuddyCard extends HTMLElement {
       if (s.water.notes) details.append(element("p", s.water.notes));
     }
     details.append(element("p", `UUID: ${s.id}`, "muted"));
-    const raw = element("details");
+    const raw = element("details", undefined, "raw");
     raw.append(element("summary", "Alle gespeicherten Felder"), element("p", JSON.stringify(s, null, 2), "muted"));
     details.append(raw);
     return details;
+  }
+
+  _ratingCell(value, water = false) {
+    const cell = element("td", undefined, water ? "water" : "pure");
+    cell.append(element("span", rating(value), "rating-value"));
+    if (Number.isInteger(value) && value >= 0 && value <= 5) {
+      const track = element("div", undefined, "rating-track");
+      track.setAttribute("aria-hidden", "true");
+      const fill = element("div", undefined, "rating-fill");
+      fill.setAttribute("style", `width:${value * 20}%`);
+      track.append(fill);
+      cell.append(track);
+    }
+    return cell;
   }
 
   async _download() {
@@ -237,8 +266,54 @@ export class WhiskyBuddyCard extends HTMLElement {
   }
 }
 
-if (!customElements.get("whisky-buddy-card")) customElements.define("whisky-buddy-card", WhiskyBuddyCard);
+export class WhiskyOverviewCard extends WhiskyBuddyCard {
+  get mode() { return "overview"; }
+  static getStubConfig() { return { type: "custom:whisky-buddy-overview-card" }; }
+}
+
+export class WhiskyTastingCard extends WhiskyBuddyCard {
+  get mode() { return "tasting"; }
+  static getStubConfig() { return { type: "custom:whisky-buddy-tasting-card" }; }
+}
+
+export class WhiskyWaterCard extends WhiskyBuddyCard {
+  get mode() { return "water"; }
+  static getStubConfig() { return { type: "custom:whisky-buddy-water-card" }; }
+}
+
+export class WhiskyFaceCard extends HTMLElement {
+  constructor() { super(); this.attachShadow({ mode: "open" }); }
+  setConfig(config) {
+    validateFaceConfig(config);
+    this._config = config;
+    this._signature = null;
+    this._paint();
+  }
+  set hass(hass) { this._hass = hass; this._paint(); }
+  getCardSize() { return 4; }
+  static getStubConfig() { return { type: "custom:whisky-buddy-face-card" }; }
+  _paint() {
+    if (!this._config) return;
+    const day = dailyKey(this._hass?.config?.time_zone);
+    if (day === this._signature) return;
+    this._signature = day;
+    const card = element("ha-card", undefined, "face-only");
+    card.append(element("p", "WHISKY-BUDDY · EIN GUTER TROPFEN HUMOR", "eyebrow"));
+    if (this._config.title !== false) card.append(element("h2", this._config.title || "Dein Whisky-Buddy"));
+    card.append(hero(this._config, this._config.joke_seed || "whisky-buddy", day));
+    this.shadowRoot.replaceChildren(element("style", CARD_STYLES), card);
+  }
+}
+
+const CARDS = [
+  ["whisky-buddy-card", WhiskyBuddyCard, "Whisky-Buddy · Archiv", "Alle gesicherten Proben mit Suche und Datumsgruppen"],
+  ["whisky-buddy-overview-card", WhiskyOverviewCard, "Whisky-Buddy · Übersicht", "Verkostungen, Proben und Sicherungsstatus"],
+  ["whisky-buddy-tasting-card", WhiskyTastingCard, "Whisky-Buddy · Letzte Verkostung", "Alle Proben des neuesten datierten Verkostungstags"],
+  ["whisky-buddy-water-card", WhiskyWaterCard, "Whisky-Buddy · Wasser", "Pur und mit Wasser im direkten Vergleich"],
+  ["whisky-buddy-face-card", WhiskyFaceCard, "Whisky-Buddy · Gesicht & Witz", "Passives Gesicht mit einem Whisky-Witz — ohne Gerätezugriff"],
+];
 window.customCards = window.customCards || [];
-if (!window.customCards.some(card => card.type === "whisky-buddy-card")) {
-  window.customCards.push({ type: "whisky-buddy-card", name: "Whisky-Buddy", description: "Gesicherte Proben und Verkostungen", preview: false });
+for (const [type, component, name, description] of CARDS) {
+  if (!customElements.get(type)) customElements.define(type, component);
+  if (!window.customCards.some(card => card.type === type)) window.customCards.push({ type, name, description, preview: false });
 }

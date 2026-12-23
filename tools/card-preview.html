@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Whisky-Buddy — Kartenvorschau mit Beispieldaten</title>
+<style>
+  :root { --card-background-color:#fff; --primary-text-color:#302a23; --secondary-text-color:#7b746a; --divider-color:#e9e5de; --error-color:#c62828; --success-color:#238b62; }
+  body { margin:0; padding:32px; background:#f4f1eb; color:var(--primary-text-color); font-family:system-ui,sans-serif; }
+  body.dark { --card-background-color:#222429; --primary-text-color:#f0ece5; --secondary-text-color:#ada69c; --divider-color:#383a40; background:#16181c; }
+  header { max-width:1300px; margin:0 auto 24px; } h1 { letter-spacing:-.04em; margin-bottom:4px; } header p { color:var(--secondary-text-color); font-size:13px; }
+  main { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px; max-width:1300px; margin:auto; align-items:start; }
+  .column { display:grid; gap:20px; min-width:0; }
+  @media(max-width:1000px) { main { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+  @media(max-width:650px) { main { grid-template-columns:minmax(0,1fr); } body { padding:16px; } }
+</style>
+<header><h1>Ein guter Tropfen. Ein guter Abend.</h1><p>Whisky-Buddy · Browser-Demo mit Beispieldaten, kein Screenshot aus Home Assistant.</p></header>
+<main><div class="column" id="one"></div><div class="column" id="two"></div><div class="column" id="three"></div></main>
+<script type="module">
+  import "../custom_components/whisky_buddy/frontend/whisky-buddy-card.js";
+  document.body.classList.toggle("dark", location.search.includes("dark"));
+  const categories = { nose:4, taste:4, sweetness:3, smoke:2, spice:4, bite:1, overall:5 };
+  const samples = [
+    { id:"demo-1", sample:7, revision:2, at:1797964200, name:"Glenmorangie Original", origin:"Highlands · Schottland", abv:40, age:12, notes:"Vanille, Orange und ein wunderbar weicher Abgang.", ratings:categories, water:{ratings:{...categories, nose:5, taste:5, bite:0}, drops:3, notes:"Drei Tropfen: Die Zitrusnoten kommen noch deutlicher hervor."} },
+    { id:"demo-2", sample:8, revision:1, at:1797967800, name:"Talisker 10", origin:"Isle of Skye · Schottland", abv:45.8, age:10, ratings:{...categories, smoke:4, sweetness:1}, notes:"Meersalz, Pfeffer und Lagerfeuer.", water:{ratings:{...categories, smoke:3, bite:0}, drops:2, notes:"Etwas runder, mit einer schönen Süße."} },
+    { id:"demo-3", sample:9, revision:1, at:1797971400, name:"", origin:"Anonyme Probe", abv:null, age:null, ratings:{...categories, nose:null, taste:0}, notes:"Noch ein kleines Rätsel im Glas." },
+    { id:"demo-4", sample:6, revision:1, at:1797359400, name:"Bunnahabhain 12", origin:"Islay · Schottland", abv:46.3, age:12, ratings:categories, notes:"Nussig und maritim." },
+  ];
+  const rows = samples.map(s => ({ sample:s, creation_day:s.sample===6?"2026-12-15":"2026-12-22", present_in_last_export:s.sample!==6, changed_seen:s.revision>1?1798020000:null, history_count:s.revision-1, conflict_count:0 }));
+  const metrics = { samples_total:12, samples_device:9, tastings_total:3, tastings_month:2, tastings_year:3, tastings_today:0, samples_water:2, samples_undated:1, last_tasting:1797971400, last_backup:1798020000, conflicts:0 };
+  const hass = { config:{time_zone:"Europe/Berlin"}, async callWS(message) {
+    if (message.type === "whisky_buddy/entries") return [{entry_id:"demo", title:"Papas Whisky-Buddy"}];
+    if (message.type === "whisky_buddy/sync") return {};
+    if (message.type === "whisky_buddy/export") return { format:"whisky-buddy-ha", samples, demo:true };
+    let items = rows.filter(row => (!message.water_only || row.sample.water) && (!message.latest_tasting || row.creation_day==="2026-12-22") && JSON.stringify(row.sample).toLocaleLowerCase().includes((message.search||"").toLocaleLowerCase()));
+    const total = items.length;
+    items = items.slice(message.offset, message.offset+message.limit);
+    return { items,total,offset:message.offset,tasting_day:message.latest_tasting?"2026-12-22":null,online:true,error:null,time_zone:"Europe/Berlin",metrics };
+  } };
+  function add(column, type, config={}) {
+    const card=document.createElement(type);
+    card.setConfig({entry_id:"demo", ...config});
+    card._expanded?.add("demo-1");
+    card.hass=hass;
+    document.getElementById(column).append(card);
+  }
+  add("one","whisky-buddy-overview-card",{joke_index:8});
+  add("one","whisky-buddy-face-card",{face_style:"cat",face_mood:"sleepy",joke_index:0});
+  add("two","whisky-buddy-tasting-card",{show_joke:false});
+  add("three","whisky-buddy-water-card",{face_style:"robot",show_joke:false});
+  add("three","whisky-buddy-card",{title:"Alle Proben"});
+  window.previewReady=true;
+</script>
+</html>

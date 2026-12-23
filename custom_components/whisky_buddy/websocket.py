@@ -35,6 +35,7 @@ def entries(hass, connection, msg):
     vol.Required("entry_id"): str,
     vol.Optional("search", default=""): vol.All(str, vol.Length(max=200)),
     vol.Optional("water_only", default=False): bool,
+    vol.Optional("latest_tasting", default=False): bool,
     vol.Optional("offset", default=0): vol.All(int, vol.Range(min=0)),
     vol.Optional("limit", default=50): vol.All(int, vol.Range(min=1, max=100)),
 })
@@ -45,7 +46,7 @@ def archive(hass, connection, msg):
         return
     result = archive_page(
         coordinator.archive.data, hass.config.time_zone,
-        msg["search"], msg["water_only"], msg["offset"], msg["limit"],
+        msg["search"], msg["water_only"], msg["offset"], msg["limit"], msg["latest_tasting"],
     )
     result.update(coordinator.snapshot())
     connection.send_result(msg["id"], result)

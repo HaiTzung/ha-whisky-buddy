@@ -267,6 +267,13 @@ def test_websocket_guards_and_page(ha, payload):
     ws.archive(hass, connection, msg)
     assert connection.result["total"] == 1
     assert connection.result["online"] is False
+    latest_msg = {"id": 2, **ws.archive.schema({"type": "whisky_buddy/archive", "entry_id": "stable-id", "latest_tasting": True})}
+    ws.archive(hass, connection, latest_msg)
+    assert connection.result["tasting_day"] is not None
+    assert connection.result["total"] == 1
+    denied_latest = Connection(False)
+    ws.archive(hass, denied_latest, latest_msg)
+    assert denied_latest.error == "unauthorized"
     entry.domain = "other"
     ws.archive(hass, connection, msg)
     assert connection.error == "not_found"

@@ -133,6 +133,13 @@ def test_dates_metrics_and_pagination(payload, sample):
     assert m.archive_page(archive, "UTC", water_only=True)["total"] == 1
     assert m.archive_page(archive, "UTC", search="SÜẞER")["total"] == 6
     assert m.archive_page(archive, "UTC", search="missing")["total"] == 0
+    latest = m.archive_page(archive, "Europe/Berlin", latest_tasting=True, limit=1)
+    assert latest["tasting_day"] == "2026-12-22"
+    assert latest["total"] == 3
+    assert len(latest["items"]) == 1
+    assert m.archive_page(archive, "Europe/Berlin", latest_tasting=True, offset=1)["total"] == 3
+    assert m.archive_page(archive, "UTC", latest_tasting=True)["total"] == 2
+    assert m.archive_page(archive, "UTC", latest_tasting=True, water_only=True)["total"] == 1
 
 
 @pytest.mark.parametrize("stored", [{}, {"schema": 2, "records": {}}, {"schema": 1, "records": []}])
@@ -148,3 +155,13 @@ def test_unknown_dates_do_not_invent_tastings(payload):
     assert metrics["samples_total"] == 1
     assert metrics["tastings_total"] == 0
     assert metrics["last_tasting"] is None
+    assert m.archive_page(archive, "UTC", latest_tasting=True)["items"] == []
+    assert m.archive_page(archive, "UTC", latest_tasting=True)["tasting_day"] is None
+
+
+def test_latest_tasting_does_not_fall_back_after_search(payload, sample):
+    older = deepcopy(sample)
+    older.update(id=str(uuid4()), sample=2, at=sample["at"] - 86400, name="Nur früher")
+    payload["samples"].append(older)
+    archive = m.merge_export(m.empty_archive(), payload, 100)
+    assert m.archive_page(archive, "UTC", search="Nur früher", latest_tasting=True)["items"] == []
