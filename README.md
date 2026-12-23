@@ -27,6 +27,27 @@ notwendig.** Keine Firmwareänderungen; keine Schreibzugriffe auf den Buddy.
 
 ## Auf deiner vorhandenen HA-Instanz installieren
 
+### Über Marketplace
+
+1. **Einstellungen → Marketplace → Vom Link hinzufügen / Add from link**.
+2. `https://github.com/HaiTzung/ha-whisky-buddy` eingeben.
+3. Falls abgefragt, Typ **Integration** auswählen und die GitHub-Verbindung bestätigen.
+4. **Whisky-Buddy installieren**, anschließend HA neu starten.
+5. Unter **Einstellungen → Geräte & Dienste** die Integration hinzufügen und
+   die Buddy-IP konfigurieren, danach die gewünschten Dashboard-Karten ergänzen.
+
+`hacs.json` liegt im Repository-Root. Marketplace installiert die Integration aus
+`custom_components/whisky_buddy/` einschließlich der Kartenmodule, nicht den ganzen
+Repository-Ordner. Eine öffentliche GitHub-Kopie ist erforderlich; Forgejo-Links
+werden von Marketplace nicht unterstützt.
+
+Bei bereits manuell installierter Integration die bestehende Einrichtung **nicht
+entfernen**. Vor der Umstellung ein HA-Backup und einen Archivdownload erstellen;
+Marketplace soll nur die Programmdateien verwalten. Eintrags-ID und Archiv liegen
+außerhalb der Integrationsdateien.
+
+### Manuell
+
 1. Den gesamten Ordner **`custom_components/whisky_buddy/`** nach
    **`/config/custom_components/whisky_buddy/`** kopieren, einschließlich
    `frontend/` und `translations/`. Andere Integrationen nicht verändern.
