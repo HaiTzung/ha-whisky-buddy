@@ -34,7 +34,7 @@
     let items = rows.filter(row => (!message.water_only || row.sample.water) && (!message.latest_tasting || row.creation_day==="2026-12-22") && JSON.stringify(row.sample).toLocaleLowerCase().includes((message.search||"").toLocaleLowerCase()));
     const total = items.length;
     items = items.slice(message.offset, message.offset+message.limit);
-    return { items,total,offset:message.offset,tasting_day:message.latest_tasting?"2026-12-22":null,online:true,error:null,time_zone:"Europe/Berlin",metrics };
+    return { items,total,offset:message.offset,tasting_day:message.latest_tasting?"2026-12-22":null,online:true,error:null,time_zone:"Europe/Berlin",website_url:"http://192.168.178.187/",metrics };
   } };
   function add(column, type, config={}) {
     const card=document.createElement(type);
@@ -44,7 +44,7 @@
     document.getElementById(column).append(card);
   }
   add("one","whisky-buddy-overview-card",{joke_index:8});
-  add("one","whisky-buddy-face-card",{face_style:"cat",face_mood:"sleepy",joke_index:0});
+  add("one","whisky-buddy-face-card",{face_style:"cat",face_mood:"sleepy",joke_index:0,website_url:"http://192.168.178.187/"});
   add("two","whisky-buddy-tasting-card",{show_joke:false});
   add("three","whisky-buddy-water-card",{face_style:"robot",show_joke:false});
   add("three","whisky-buddy-card",{title:"Alle Proben"});

@@ -228,15 +228,18 @@ async def test_coordinator_offline_archive_and_recovery(ha, payload):
     archive = Archive()
     coordinator = coordinator_module.WhiskyCoordinator(
         SimpleNamespace(config=SimpleNamespace(time_zone="Europe/Berlin")),
-        SimpleNamespace(entry_id="stable-id", options={}), None, archive,
+        SimpleNamespace(entry_id="stable-id", options={}), SimpleNamespace(host="192.168.1.10"), archive,
     )
     offline = await coordinator._async_update_data()
     assert offline["online"] is False
     assert offline["metrics"]["samples_total"] == 1
     assert offline["metrics"]["last_backup"] == 100
+    assert offline["website_url"] == "http://192.168.1.10/"
     archive.fail = False
     online = await coordinator._async_update_data()
     assert online["online"] is True and online["error"] is None
+    coordinator.client.host = "192.168.1.11"
+    assert coordinator.snapshot()["website_url"] == "http://192.168.1.11/"
 
 
 class Connection:

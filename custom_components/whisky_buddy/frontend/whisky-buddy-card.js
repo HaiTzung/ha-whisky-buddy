@@ -1,6 +1,6 @@
 import { CATEGORIES, dayLabel, groups, rating, timestamp, title } from "./helpers.js";
 import { validateFaceConfig } from "./faces.js";
-import { CARD_STYLES, element, hero, metricTile } from "./presentation.js";
+import { CARD_STYLES, element, hero, metricTile, updateWebsiteLink, websiteLink, websiteUrl } from "./presentation.js";
 import { DecorationController } from "./animation.js";
 
 const TITLES = { archive: "Probenarchiv", overview: "Meine Whisky-Runden", tasting: "Letzte Verkostung", water: "Pur & mit Wasser" };
@@ -76,6 +76,7 @@ export class WhiskyBuddyCard extends HTMLElement {
     this._select.setAttribute("aria-label", "Whisky-Buddy auswählen");
     this._select.addEventListener("change", () => {
       this._entry = this._select.value;
+      updateWebsiteLink(this._website, null);
       this._offset = 0;
       this._expanded.clear();
       void this._load();
@@ -110,7 +111,8 @@ export class WhiskyBuddyCard extends HTMLElement {
     const download = element("button", "Archiv herunterladen");
     download.addEventListener("click", () => void this._download());
     const toolbar = element("div", undefined, "toolbar");
-    toolbar.append(this._select, this._search, waterLabel, sync, download);
+    this._website = websiteLink();
+    toolbar.append(this._select, this._search, waterLabel, this._website, sync, download);
     this._status = element("p", "Archiv wird geladen …", "muted");
     this._error = element("p", "", "error");
     this._error.setAttribute("role", "alert");
@@ -175,6 +177,7 @@ export class WhiskyBuddyCard extends HTMLElement {
 
   _render(result) {
     const m = result.metrics;
+    updateWebsiteLink(this._website, result.website_url);
     this._badge.textContent = result.online ? "● Gesichert" : "● Offline-Archiv";
     this._badge.className = `badge ${result.online ? "online" : "offline"}`;
     this._decoration.update({
@@ -302,6 +305,7 @@ export class WhiskyFaceCard extends HTMLElement {
   }
   setConfig(config) {
     validateFaceConfig(config);
+    if (config.website_url !== undefined && !websiteUrl(config.website_url)) throw new Error("website_url muss eine vollständige HTTP- oder HTTPS-Adresse ohne Zugangsdaten sein.");
     this._config = config;
     this._signature = null;
     this._paint();
@@ -322,6 +326,10 @@ export class WhiskyFaceCard extends HTMLElement {
     if (this._config.title !== false) card.append(element("h2", this._config.title || "Dein Whisky-Buddy"));
     this._hero = element("div");
     card.append(this._hero);
+    const actions = element("div", undefined, "toolbar");
+    this._website = websiteLink(this._config.website_url);
+    actions.append(this._website);
+    card.append(actions);
     this.shadowRoot.replaceChildren(element("style", CARD_STYLES), card);
     this._decoration.update(this._config, this._config.joke_seed || "whisky-buddy", day);
   }

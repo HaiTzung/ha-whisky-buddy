@@ -30,6 +30,7 @@ class WhiskyCoordinator(DataUpdateCoordinator):
         return {
             "online": self.online, "error": self.error,
             "entry_id": self.entry.entry_id, "time_zone": self.hass.config.time_zone,
+            "website_url": f"http://{self.client.host}/",
             "metrics": metrics(self.archive.data, self.hass.config.time_zone, dt_util.utcnow()),
         }
 

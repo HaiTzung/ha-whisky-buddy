@@ -7,6 +7,33 @@ export function element(tag, text, className) {
   return node;
 }
 
+export function websiteUrl(value) {
+  if (typeof value !== "string" || !value.trim()) return null;
+  try {
+    const url = new URL(value);
+    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) return null;
+    return url.href;
+  } catch { return null; }
+}
+
+export function updateWebsiteLink(link, value) {
+  const url = websiteUrl(value);
+  if (url) link.setAttribute("href", url);
+  else link.removeAttribute("href");
+  link.setAttribute("aria-disabled", String(!url));
+  link.setAttribute("tabindex", url ? "0" : "-1");
+  link.setAttribute("title", url ? "Whisky-Buddy-Website in einem neuen Tab öffnen" : "Website-Adresse noch nicht verfügbar. Bei der Gesichtskarte website_url konfigurieren.");
+}
+
+export function websiteLink(value) {
+  const link = element("a", "Website öffnen", "website-link");
+  link.setAttribute("target", "_blank");
+  link.setAttribute("rel", "noopener noreferrer");
+  link.setAttribute("aria-label", "Whisky-Buddy-Website in einem neuen Tab öffnen");
+  updateWebsiteLink(link, value);
+  return link;
+}
+
 export const CARD_STYLES = `
   :host { --buddy-amber: #c48735; --buddy-soft: color-mix(in srgb, var(--buddy-amber) 9%, var(--card-background-color)); }
   ha-card { display:block; padding:22px; border-radius:var(--ha-card-border-radius,18px); overflow:hidden; background:linear-gradient(145deg,var(--buddy-soft),var(--card-background-color) 65%); border:1px solid color-mix(in srgb,var(--buddy-amber) 22%,var(--divider-color)); }
@@ -22,8 +49,10 @@ export const CARD_STYLES = `
   input[type=search] { flex:1; min-width:130px; } select { min-width:0; }
   input[type=checkbox] { accent-color:var(--buddy-amber); }
   button { cursor:pointer; font-size:12px; font-weight:600; } button.primary { border-color:var(--buddy-amber); background:var(--buddy-soft); }
+  .website-link { display:inline-flex; align-items:center; font:inherit; font-size:12px; font-weight:600; color:var(--primary-text-color); background:var(--buddy-soft); padding:9px 12px; border:1px solid var(--buddy-amber); border-radius:10px; text-decoration:none; }
+  .website-link[aria-disabled="true"] { opacity:.5; cursor:default; }
   button:disabled { opacity:.5; cursor:default; } [hidden] { display:none !important; }
-  button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible { outline:2px solid var(--buddy-amber); outline-offset:3px; }
+  button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,.website-link:focus-visible { outline:2px solid var(--buddy-amber); outline-offset:3px; }
   label { font-size:12px; } .muted { color:var(--secondary-text-color); font-size:12px; line-height:1.6; }
   .error { color:var(--error-color,#c62828); font-size:12px; } .error:empty { display:none; }
   .metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:18px 0; }

@@ -16,6 +16,7 @@ class Node {
   append(...nodes) { this.children.push(...nodes); }
   replaceChildren(...nodes) { this._text = ""; this.children = nodes; }
   setAttribute(name, value) { this.attributes ??= {}; this.attributes[name] = value; }
+  removeAttribute(name) { if (this.attributes) delete this.attributes[name]; }
   addEventListener(type, listener) { this.listeners[type] = listener; }
   set textContent(text) { this._text = text; this.children = []; }
   get textContent() { return this._text + this.children.map(node => node.textContent).join(" "); }
@@ -29,7 +30,7 @@ globalThis.customElements = { get: key => registered.get(key), define: (key, val
 
 const { WhiskyBuddyCard, WhiskyOverviewCard, WhiskyTastingCard, WhiskyWaterCard, WhiskyFaceCard } = await import("../custom_components/whisky_buddy/frontend/whisky-buddy-card.js");
 const result = {
-  online: true, error: null, offset: 0, total: 1, time_zone: "Europe/Berlin",
+  online: true, error: null, offset: 0, total: 1, time_zone: "Europe/Berlin", website_url: "http://192.168.1.10/",
   metrics: { samples_total: 1, tastings_total: 1, tastings_month: 1, tastings_year: 1, last_backup: null },
   items: [{ creation_day: "2026-12-22", present_in_last_export: true, changed_seen: null, history_count: 0, conflict_count: 0,
     sample: { id: "sample-id", sample: 1, revision: 1, at: null, name: "<script>alert('x')</script>", notes: "Öl & Süße", ratings: { nose: 0, taste: null, bite: 4 }, water: { ratings: { nose: 2 }, drops: 0, notes: "Milder" } } }],
@@ -214,4 +215,42 @@ test("Bewegung lässt sich deaktivieren, ohne das Gesicht zu entfernen", () => {
   const svg = nodes(value.shadowRoot).find(node => node.tag === "svg");
   assert.equal(svg.attributes["data-animate"], "false");
   assert.equal(value._decoration.timer, null);
+});
+
+test("Alle Datenkarten öffnen die Website des ausgewählten Buddys, auch offline", () => {
+  for (const Card of [WhiskyBuddyCard, WhiskyOverviewCard, WhiskyTastingCard, WhiskyWaterCard]) {
+    const value = new Card();
+    value.setConfig({ entry_id: "entry-1" });
+    assert.equal(value._website.attributes["aria-disabled"], "true");
+    value._render({ ...result, online: false });
+    assert.equal(value._website.attributes.href, "http://192.168.1.10/");
+    assert.equal(value._website.attributes.target, "_blank");
+    assert.equal(value._website.attributes.rel, "noopener noreferrer");
+    value._render({ ...result, website_url: "http://192.168.1.11/" });
+    assert.equal(value._website.attributes.href, "http://192.168.1.11/");
+  }
+});
+
+test("Buddy-Wechsel deaktiviert den alten Website-Link bis zur neuen Antwort", () => {
+  const value = card();
+  value._render(result);
+  value._load = async () => {};
+  value._select.value = "entry-2";
+  value._select.listeners.change();
+  assert.equal(value._website.attributes.href, undefined);
+  assert.equal(value._website.attributes["aria-disabled"], "true");
+});
+
+test("Gesichtskarte öffnet die konfigurierte Website ohne API-Zugriff", () => {
+  const value = new WhiskyFaceCard();
+  value.setConfig({ website_url: "http://192.168.178.187" });
+  assert.equal(value._website.attributes.href, "http://192.168.178.187/");
+  assert.equal(value._website.attributes.target, "_blank");
+  value.hass = { callWS: () => { throw new Error("Kein API-Aufruf erlaubt"); } };
+  value.setConfig({});
+  assert.equal(value._website.attributes.href, undefined);
+  assert.equal(value._website.attributes["aria-disabled"], "true");
+  for (const website_url of ["javascript:alert(1)", "data:text/html,bad", "http://user:password@192.168.1.10/", "/local/path", 123]) {
+    assert.throws(() => value.setConfig({ website_url }));
+  }
 });
