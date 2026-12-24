@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Whisky-Buddy — Kartenvorschau mit Beispieldaten</title>
 <style>
-  :root { --card-background-color:#fff; --primary-text-color:#302a23; --secondary-text-color:#7b746a; --divider-color:#e9e5de; --error-color:#c62828; --success-color:#238b62; }
+  :root { --card-background-color:#fff; --primary-color:#03a9f4; --accent-color:#ff9800; --primary-text-color:#302a23; --secondary-text-color:#7b746a; --divider-color:#e9e5de; --error-color:#c62828; --success-color:#238b62; }
   body { margin:0; padding:32px; background:#f4f1eb; color:var(--primary-text-color); font-family:system-ui,sans-serif; }
   body.dark { --card-background-color:#222429; --primary-text-color:#f0ece5; --secondary-text-color:#ada69c; --divider-color:#383a40; background:#16181c; }
   header { max-width:1300px; margin:0 auto 24px; } h1 { letter-spacing:-.04em; margin-bottom:4px; } header p { color:var(--secondary-text-color); font-size:13px; }
@@ -38,7 +38,7 @@
   } };
   function add(column, type, config={}) {
     const card=document.createElement(type);
-    card.setConfig({entry_id:"demo", ...config});
+    card.setConfig({entry_id:"demo", theme:new URLSearchParams(location.search).get('theme') || 'buddy', ...config});
     card._expanded?.add("demo-1");
     card.hass=hass;
     document.getElementById(column).append(card);

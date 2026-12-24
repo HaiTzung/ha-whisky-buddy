@@ -7,6 +7,12 @@ export function element(tag, text, className) {
   return node;
 }
 
+export function cardTheme(value) {
+  const theme = value === undefined ? "buddy" : value;
+  if (theme !== "buddy" && theme !== "default") throw new Error("theme muss buddy oder default sein.");
+  return theme;
+}
+
 export function websiteUrl(value) {
   if (typeof value !== "string" || !value.trim()) return null;
   try {
@@ -35,8 +41,10 @@ export function websiteLink(value) {
 }
 
 export const CARD_STYLES = `
-  :host { --buddy-amber: #c48735; --buddy-soft: color-mix(in srgb, var(--buddy-amber) 9%, var(--card-background-color)); }
+  :host { --buddy-amber: #c48735; --buddy-water:#5f9cad; --buddy-soft: color-mix(in srgb, var(--buddy-amber) 9%, var(--card-background-color)); }
+  :host([data-theme="default"]) { --buddy-amber:var(--primary-color); --buddy-soft:var(--card-background-color); --buddy-water:var(--accent-color,var(--primary-color)); }
   ha-card { display:block; padding:22px; border-radius:var(--ha-card-border-radius,18px); overflow:hidden; background:linear-gradient(145deg,var(--buddy-soft),var(--card-background-color) 65%); border:1px solid color-mix(in srgb,var(--buddy-amber) 22%,var(--divider-color)); }
+  :host([data-theme="default"]) ha-card { background:var(--ha-card-background,var(--card-background-color)); border-color:var(--ha-card-border-color,var(--divider-color)); }
   .heading { display:flex; justify-content:space-between; align-items:start; gap:12px; margin-bottom:18px; }
   .eyebrow { text-transform:uppercase; letter-spacing:.16em; color:var(--buddy-amber); font-size:10px; font-weight:700; margin:0 0 6px; }
   h2 { font-size:23px; letter-spacing:-.03em; margin:0; font-weight:650; }
@@ -76,7 +84,7 @@ export const CARD_STYLES = `
   th,td { text-align:left; padding:9px 5px; border-bottom:1px solid var(--divider-color); overflow-wrap:anywhere; }
   th { color:var(--secondary-text-color); font-size:11px; font-weight:500; } .rating-value { font-size:11px; }
   .rating-track { height:4px; border-radius:4px; background:var(--divider-color); margin-top:6px; overflow:hidden; }
-  .rating-fill { height:100%; background:var(--buddy-amber); border-radius:4px; } .water .rating-fill { background:#5f9cad; }
+  .rating-fill { height:100%; background:var(--buddy-amber); border-radius:4px; } .water .rating-fill { background:var(--buddy-water); }
   .pagination { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:18px; }
   .raw { border-top:1px solid var(--divider-color); padding-top:12px; margin-top:14px; } .raw summary { font-size:11px; color:var(--secondary-text-color); }
   @media(max-width:380px) { ha-card { padding:16px; } .hero { flex-direction:column; } .portrait { flex-basis:auto; } h2 { font-size:20px; } }

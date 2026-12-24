@@ -1,7 +1,7 @@
 # Whisky-Buddy für Home Assistant
 
 Eigenständige Custom Integration für **Home Assistant 2026.12.1**, Version
-**0.4.1**. Sie sichert gespeicherte Proben über `/json`, zeigt sie in mehreren
+**0.5.0**. Sie sichert gespeicherte Proben über `/json`, zeigt sie in mehreren
 Lovelace-Karte an und liefert Verkostungsmetriken.
 
 **Kein HA-Core-Checkout, kein Devcontainer und kein lokal gestarteter HA-Server
@@ -75,7 +75,7 @@ entry_id: DEINE_CONFIG_ENTRY_ID
 Die ID steht im Attribut `entry_id` der Sensoren. Bei Updates alle Dateien erneut
 kopieren, HA neu starten und die Browserseite neu laden.
 
-**Datenkarten und Download sind in Version 0.4.1 nur für HA-Administratoren
+**Datenkarten und Download sind in Version 0.5.0 nur für HA-Administratoren
 zugänglich.** Sensoren folgen normalen HA-Berechtigungen. Statische Frontend-
 Dateien enthalten nur Code, keine Proben. Kein öffentlicher Archiv-Endpunkt,
 keine Router-Portfreigabe und keine zusätzlichen Zugangsdaten erforderlich.
@@ -101,6 +101,33 @@ alle 30 Sekunden das vorhandene HA-Archiv.
 
 Browser-Demos mit synthetischen Beispieldaten (keine HA-Screenshots):
 [helles Theme](docs/media/cards-light.png) · [dunkles Theme](docs/media/cards-dark.png).
+
+### Kartenstil: buddy oder default
+
+Alle fünf Karten unterstützen `theme` als **Farbpreset**. Ohne Angabe bleibt
+`buddy` aktiv: die bisherige warme Bernsteinoptik mit leichtem Farbverlauf.
+Mit `default` verwendet die Karte die aktuellen Home-Assistant-Farben:
+normalen Kartenhintergrund, Rahmen, Primär- und Akzentfarbe, ohne Buddy-Farbverlauf.
+
+```yaml
+type: custom:whisky-buddy-overview-card
+theme: default
+```
+
+Das funktioniert genauso bei der reinen Gesichtskarte:
+
+```yaml
+type: custom:whisky-buddy-face-card
+theme: default
+```
+
+Für die bisherige Optik `theme: buddy` setzen oder `theme` weglassen. **Form,
+Abstände, Rundungen, Layout, Gesichter und Animationen bleiben gleich.** Die
+Gesichtsillustrationen behalten ihre eigenen Farben. `default` folgt auch einem
+Wechsel des aktiven hellen/dunklen oder benutzerdefinierten HA-Themes automatisch.
+Die Einstellung wählt keinen globalen HA-Theme-Namen und verändert kein anderes
+Dashboard; sie gilt nur für diese Karte. Andere Werte werden mit einer Fehlermeldung
+abgewiesen.
 
 Zum Beispiel drei kompakte Karten nebeneinander oder untereinander:
 
@@ -208,7 +235,7 @@ Gesicht und Witze benötigen kein Administratorkonto. Die automatische Website-
 Ermittlung verwendet nur authentifizierte HA-Metadaten, keine Proben. Probeninhalte
 bleiben über HA authentifiziert geschützt.
 
-### Aktualisierung von 0.1.0 / 0.2.0 / 0.3.0 / 0.4.0
+### Aktualisierung von 0.1.0 / 0.2.0 / 0.3.0 / 0.4.0 / 0.4.1
 
 Den vollständigen Ordner `custom_components/whisky_buddy/` erneut nach HA kopieren,
 auch die Frontend-Dateien `faces.js`, `presentation.js` und `animation.js`. HA neu starten
@@ -225,7 +252,8 @@ python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
 Dann `http://127.0.0.1:8000/tools/card-preview.html` öffnen, für ein dunkles
-Theme `?dark` anhängen. Die Vorschau ist kein HA-Installationstest.
+Theme `?dark` anhängen. Mit `?theme=default` das HA-Farbpreset vergleichen,
+kombiniert als `?dark&theme=default`. Die Vorschau ist kein HA-Installationstest.
 
 ## Sensoren und Verkostungszählung
 
@@ -266,7 +294,7 @@ Archiv nicht; beschädigtes JSON wird vor dem HA-Ladevorgang erkannt.
   trotzdem herunterladen:** ein neuer Eintrag bekommt eine neue ID und verbindet
   sich nicht automatisch mit dem alten Archiv.
 - Eine vollständige HA-Backup-Wiederherstellung erhält Eintrags-ID und Speicher.
-  Version 0.4.1 bietet noch keinen Archivimport oder Wiederverknüpfungsdialog.
+  Version 0.5.0 bietet noch keinen Archivimport oder Wiederverknüpfungsdialog.
 - Auch der Buddy hat keinen Import-Endpunkt. JSON-Download ist noch keine
   Wiederherstellung auf dem Gerät. Keine Bearbeitung oder Löschung aus HA.
 

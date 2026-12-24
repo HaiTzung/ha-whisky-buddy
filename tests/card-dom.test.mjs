@@ -42,6 +42,20 @@ function card() {
   return value;
 }
 
+test("Alle fünf Karten unterstützen beide Farbpresets, Buddy bleibt Standard", () => {
+  for (const Card of [WhiskyBuddyCard, WhiskyOverviewCard, WhiskyTastingCard, WhiskyWaterCard, WhiskyFaceCard]) {
+    const value = new Card();
+    value.setConfig({});
+    assert.equal(value.attributes["data-theme"], "buddy");
+    value.setConfig({ theme: "default" });
+    assert.equal(value.attributes["data-theme"], "default");
+    assert.equal(value.shadowRoot.children[1].tag, "ha-card");
+    value.setConfig({ theme: "buddy" });
+    assert.equal(value.attributes["data-theme"], "buddy");
+    assert.throws(() => value.setConfig({ theme: "unknown" }), /buddy oder default/);
+  }
+});
+
 test("Karte registriert sich und prüft die Konfiguration", () => {
   assert.equal(registered.get("whisky-buddy-card"), WhiskyBuddyCard);
   assert.equal(window.customCards[0].type, "whisky-buddy-card");

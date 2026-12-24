@@ -1,6 +1,6 @@
 import { CATEGORIES, dayLabel, groups, rating, timestamp, title } from "./helpers.js";
 import { validateFaceConfig } from "./faces.js";
-import { CARD_STYLES, element, hero, metricTile, updateWebsiteLink, websiteLink, websiteUrl } from "./presentation.js";
+import { CARD_STYLES, cardTheme, element, hero, metricTile, updateWebsiteLink, websiteLink, websiteUrl } from "./presentation.js";
 import { DecorationController } from "./animation.js";
 
 const TITLES = { archive: "Probenarchiv", overview: "Meine Whisky-Runden", tasting: "Letzte Verkostung", water: "Pur & mit Wasser" };
@@ -27,6 +27,7 @@ export class WhiskyBuddyCard extends HTMLElement {
       throw new Error("entry_id muss eine Zeichenkette sein.");
     }
     validateFaceConfig(config);
+    this.setAttribute("data-theme", cardTheme(config.theme));
     this._config = config;
     this._entry = config.entry_id || null;
     this._offset = 0;
@@ -309,6 +310,7 @@ export class WhiskyFaceCard extends HTMLElement {
     validateFaceConfig(config);
     if (config.entry_id !== undefined && typeof config.entry_id !== "string") throw new Error("entry_id muss eine Zeichenkette sein.");
     if (config.website_url !== undefined && !websiteUrl(config.website_url)) throw new Error("website_url muss eine vollständige HTTP- oder HTTPS-Adresse ohne Zugangsdaten sein.");
+    this.setAttribute("data-theme", cardTheme(config.theme));
     this._stopWebsiteLookup();
     this._resolvedWebsite = null;
     this._websiteDenied = false;
